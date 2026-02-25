@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: bumpit
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    disk:
+      name: bumpit-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4173
+      - key: DB_PATH
+        value: /data/bumpit.db
+      - key: SESSION_TTL_DAYS
+        value: 30
+      - key: TOKEN_ENCRYPTION_KEY
+        generateValue: true

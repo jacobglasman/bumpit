@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BumpIt Apple Picker</title>
+    <style>
+      :root {
+        --line: #d6dfd8;
+        --text: #102014;
+        --muted: #516156;
+        --accent: #12c75c;
+      }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        margin: 0;
+        color: var(--text);
+        background: #f4f8f5;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 14px;
+      }
+      h1 {
+        margin: 0 0 10px;
+        font-size: 1.3rem;
+      }
+      p {
+        color: var(--muted);
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+      input {
+        flex: 1;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px;
+      }
+      button {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 9px 12px;
+        background: white;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      button.primary {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: #08311a;
+      }
+      #status {
+        margin: 8px 0;
+        color: #b73636;
+        min-height: 1.2rem;
+      }
+      #tracks {
+        display: grid;
+        gap: 8px;
+      }
+      .track {
+        text-align: left;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: white;
+        padding: 10px;
+      }
+      .title {
+        font-weight: 700;
+      }
+      .meta {
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Post from Apple Music</h1>
+      <p>Click a song to post it instantly to BumpIt.</p>
+
+      <div class="row">
+        <button id="connectBtn" class="primary" type="button">Connect Apple Music</button>
+        <button id="recentBtn" type="button">Load Recent</button>
+      </div>
+
+      <div class="row">
+        <input id="searchInput" placeholder="Search songs or artists" />
+        <button id="searchBtn" class="primary" type="button">Search</button>
+      </div>
+
+      <div id="status"></div>
+      <section id="tracks"></section>
+    </main>
+
+    <script src="./apple-picker.js"></script>
+  </body>
+</html>

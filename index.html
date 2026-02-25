@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BumpIt - Share What You Hear</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Archivo+Black&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-bg"></div>
+
+    <main class="shell">
+      <section id="authCard" class="card auth-card">
+        <h1 class="brand">BumpIt</h1>
+        <p class="subtitle">Share songs from Spotify and Apple Music. Collect Bumps.</p>
+        <form id="authForm" class="stack">
+          <label>
+            Display Name
+            <input id="displayNameInput" maxlength="40" placeholder="Avery Miles (for new accounts)" />
+          </label>
+          <label>
+            Username
+            <input id="usernameInput" required maxlength="20" pattern="[a-zA-Z0-9_]+" placeholder="avery" />
+          </label>
+          <label>
+            Password
+            <input id="passwordInput" type="password" required minlength="6" placeholder="at least 6 characters" />
+          </label>
+          <div class="quick-share-actions">
+            <button id="signInBtn" class="btn btn-primary" type="submit" name="authAction" value="login">Sign In</button>
+            <button id="createAccountBtn" class="btn btn-ghost" type="submit" name="authAction" value="register">Create Account</button>
+          </div>
+        </form>
+        <p id="authStatus" class="hint"></p>
+      </section>
+
+      <section id="appCard" class="card app-card hidden">
+        <header class="topbar">
+          <div>
+            <h1 class="brand brand-small">BumpIt</h1>
+            <p id="welcomeText" class="muted"></p>
+          </div>
+          <div class="top-actions">
+            <button id="signOutBtn" class="btn btn-ghost" type="button">Switch User</button>
+          </div>
+        </header>
+
+        <div class="tabs" role="tablist" aria-label="Views">
+          <button class="tab is-active" data-tab="feed" type="button">Following Feed</button>
+          <button class="tab" data-tab="explore" type="button">Explore</button>
+          <button class="tab" data-tab="people" type="button">People</button>
+          <button class="tab" data-tab="profile" type="button">Profile</button>
+          <button class="tab" data-tab="create" type="button">Create</button>
+        </div>
+        <p id="autoplayHint" class="hint autoplay-hint hidden">Tap anywhere once to enable scroll-to-play audio.</p>
+
+        <section id="feedPanel" class="panel"></section>
+        <section id="explorePanel" class="panel hidden"></section>
+        <section id="peoplePanel" class="panel hidden"></section>
+        <section id="profilePanel" class="panel hidden"></section>
+        <section id="createPanel" class="panel hidden">
+          <article class="card-soft">
+            <h2>Share a Song</h2>
+            <div class="quick-share-actions">
+              <button id="postFromAppleMusicBtn" class="btn btn-primary" type="button">Post from Apple Music</button>
+            </div>
+            <p id="pickerStatus" class="hint">Or paste a song link manually below.</p>
+            <form id="postForm" class="stack">
+              <div class="inline-fields">
+                <label>
+                  Platform
+                  <select id="platformInput" required>
+                    <option value="spotify">Spotify</option>
+                    <option value="apple">Apple Music</option>
+                  </select>
+                </label>
+                <label>
+                  Song Link
+                  <input id="songUrlInput" type="url" required placeholder="https://music.apple.com/us/song/..." />
+                </label>
+              </div>
+              <label>
+                Caption
+                <textarea id="captionInput" maxlength="180" placeholder="This one is on repeat."></textarea>
+              </label>
+              <button class="btn btn-primary" type="submit">Post Song</button>
+            </form>
+          </article>
+        </section>
+      </section>
+    </main>
+
+    <template id="postTemplate">
+      <article class="post card-soft">
+        <div class="post-head">
+          <div class="author-wrap">
+            <img class="avatar-sm" alt="Profile picture" />
+            <div>
+              <button class="author author-link" type="button"></button>
+            </div>
+          </div>
+          <div class="post-head-right">
+            <p class="meta"></p>
+            <span class="pill platform"></span>
+          </div>
+        </div>
+        <a class="song-link" target="_blank" rel="noopener noreferrer"></a>
+        <p class="caption"></p>
+        <div class="preview-wrap">
+          <audio class="song-preview" preload="none" controls></audio>
+          <p class="preview-note hidden"></p>
+        </div>
+        <div class="post-actions">
+          <button class="btn btn-bump" type="button"></button>
+          <span class="bump-count"></span>
+        </div>
+      </article>
+    </template>
+
+    <template id="userTemplate">
+      <article class="person card-soft">
+        <div class="author-wrap">
+          <img class="avatar-sm" alt="Profile picture" />
+          <div>
+            <p class="author"></p>
+            <p class="meta"></p>
+          </div>
+        </div>
+        <div class="person-actions">
+          <button class="btn btn-ghost view-profile" type="button">View Profile</button>
+          <button class="btn btn-ghost follow-toggle" type="button"></button>
+        </div>
+      </article>
+    </template>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
