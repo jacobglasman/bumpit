@@ -52,3 +52,23 @@ build me a social media app called BumpIt where you can share songs with friends
 2. Add profile edit endpoint and frontend form.
 3. Add pagination for feed/discover endpoints and UI.
 4. Add notification model + unread badge in navigation.
+
+
+## Iteration Update — App Picker Posting
+- Replaced manual URL paste composer with picker-only composer flow.
+- Added song picker modal with app tabs:
+  - Apple Music: connect button + search UI (MusicKit-based flow scaffolded)
+  - Spotify: disabled placeholder until Spotify OAuth credentials are provided
+- Added backend endpoints for Apple integration orchestration:
+  - `GET /api/integrations/apple/config`
+  - `GET /api/integrations/apple/developer-token`
+  - `GET /api/integrations/apple/search`
+- Added picker-native posting endpoint:
+  - `POST /api/posts/from-picker`
+- Improved Apple integration error handling and resilience:
+  - Better upstream error propagation from Apple API
+  - SDK load timeout handling on frontend
+
+## Credentials Pending (Required to unlock full picker)
+- Spotify: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, redirect URI setup
+- Apple MusicKit: `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`
