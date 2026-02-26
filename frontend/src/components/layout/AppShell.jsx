@@ -1,0 +1,120 @@
+import { Home, LogOut, Search, UserRound } from "lucide-react";
+import { NavLink } from "react-router-dom";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+
+const navItems = (userId) => [
+  { to: "/feed", label: "Feed", icon: Home, testId: "nav-feed-link" },
+  { to: "/discover", label: "Discover", icon: Search, testId: "nav-discover-link" },
+  { to: `/profile/${userId}`, label: "Profile", icon: UserRound, testId: "nav-profile-link" },
+];
+
+const navClass = ({ isActive }) =>
+  `min-h-11 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+    isActive ? "bg-primary text-white" : "text-zinc-300 hover:bg-white/10 hover:text-white"
+  }`;
+
+export const AppShell = ({ user, onLogout, children }) => {
+  const initials = user?.username?.slice(0, 2).toUpperCase() || "BI";
+  const links = navItems(user?.id || "me");
+
+  return (
+    <div className="relative z-10 min-h-screen pb-44" data-testid="app-shell-root">
+      <header
+        className="club-surface sticky top-0 z-30 border-b border-white/10 px-4 py-4 md:px-8"
+        data-testid="app-shell-header"
+      >
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className="font-display text-2xl font-extrabold" data-testid="app-shell-brand-name">
+              BumpIt
+            </p>
+            <p className="text-xs text-zinc-300" data-testid="app-shell-brand-subtitle">
+              Social music feed
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <Avatar className="h-10 w-10 border border-white/10" data-testid="app-shell-user-avatar">
+              <AvatarImage src={user?.avatar_url} alt={user?.username} />
+              <AvatarFallback>{initials}</AvatarFallback>
+            </Avatar>
+            <Button
+              onClick={onLogout}
+              variant="outline"
+              className="min-h-11 rounded-full border-white/20 bg-transparent px-4 text-zinc-100 hover:bg-white/10"
+              data-testid="app-shell-logout-button"
+            >
+              <LogOut className="h-4 w-4" />
+              Logout
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <div className="grid grid-cols-12 gap-6 px-4 pt-6 md:px-8" data-testid="app-shell-grid-layout">
+        <aside className="hidden md:col-span-3 md:block lg:col-span-2" data-testid="desktop-sidebar-nav">
+          <div className="club-surface panel-elevated sticky top-24 rounded-3xl p-4">
+            <p className="mb-3 text-xs uppercase tracking-[0.2em] text-zinc-400" data-testid="desktop-sidebar-title">
+              Navigate
+            </p>
+            <nav className="space-y-2" data-testid="desktop-sidebar-links">
+              {links.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink key={item.to} to={item.to} className={navClass} data-testid={item.testId}>
+                    <span className="flex items-center gap-2">
+                      <Icon className="h-4 w-4" />
+                      {item.label}
+                    </span>
+                  </NavLink>
+                );
+              })}
+            </nav>
+          </div>
+        </aside>
+
+        <main className="col-span-12 md:col-span-9 lg:col-span-7" data-testid="app-shell-main-content">
+          {children}
+        </main>
+
+        <aside className="hidden lg:col-span-3 lg:block" data-testid="desktop-right-panel">
+          <div className="club-surface panel-elevated sticky top-24 rounded-3xl p-5">
+            <p className="text-xs uppercase tracking-[0.2em] text-zinc-400" data-testid="right-panel-title">
+              Club notes
+            </p>
+            <p className="mt-3 text-sm text-zinc-200" data-testid="right-panel-copy">
+              Share a Spotify or Apple Music link, then tap bump on friends tracks to push them up the vibe graph.
+            </p>
+          </div>
+        </aside>
+      </div>
+
+      <nav
+        className="club-surface panel-elevated fixed bottom-6 left-1/2 z-40 flex h-16 w-[92%] max-w-sm -translate-x-1/2 items-center justify-around rounded-full px-2 md:hidden"
+        data-testid="mobile-bottom-nav"
+      >
+        {links.map((item) => {
+          const Icon = item.icon;
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={({ isActive }) =>
+                `min-h-11 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+                  isActive ? "bg-primary text-white" : "text-zinc-300 hover:text-white"
+                }`
+              }
+              data-testid={`mobile-${item.testId}`}
+            >
+              <span className="flex items-center gap-1">
+                <Icon className="h-4 w-4" />
+                {item.label}
+              </span>
+            </NavLink>
+          );
+        })}
+      </nav>
+    </div>
+  );
+};
