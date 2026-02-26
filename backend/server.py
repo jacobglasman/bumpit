@@ -588,7 +588,16 @@ async def apple_search_tracks(
         raise HTTPException(status_code=502, detail="Apple Music request failed") from exc
 
     if not response.ok:
-        raise HTTPException(status_code=400, detail="Apple Music search failed")
+        detail = "Apple Music search failed"
+        try:
+            error_payload = response.json()
+            errors = error_payload.get("errors", [])
+            if errors and errors[0].get("detail"):
+                detail = errors[0]["detail"]
+        except ValueError:
+            if response.text:
+                detail = response.text[:300]
+        raise HTTPException(status_code=response.status_code, detail=detail)
 
     payload = response.json()
     raw_tracks = payload.get("results", {}).get("songs", {}).get("data", [])
