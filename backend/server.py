@@ -155,6 +155,42 @@ class SongPostCreate(BaseModel):
     caption: str = Field(default="", max_length=280)
 
 
+class PickerPostCreate(BaseModel):
+    platform: str = Field(min_length=3, max_length=40)
+    track_id: str = Field(min_length=1, max_length=120)
+    song_url: str = Field(min_length=8, max_length=500)
+    track_title: str = Field(min_length=1, max_length=200)
+    artist_name: str = Field(min_length=1, max_length=200)
+    album_name: Optional[str] = Field(default=None, max_length=200)
+    artwork_url: Optional[str] = Field(default=None, max_length=700)
+    preview_url: Optional[str] = Field(default=None, max_length=700)
+    embed_url: Optional[str] = Field(default=None, max_length=700)
+    caption: str = Field(default="", max_length=280)
+
+
+class AppleConfigResponse(BaseModel):
+    configured: bool
+    storefront: Optional[str] = None
+
+
+class AppleDeveloperTokenResponse(BaseModel):
+    developer_token: str
+    storefront: str
+
+
+class AppleSearchTrack(BaseModel):
+    id: str
+    platform: str
+    track_id: str
+    song_url: str
+    track_title: str
+    artist_name: str
+    album_name: Optional[str] = None
+    artwork_url: Optional[str] = None
+    preview_url: Optional[str] = None
+    embed_url: Optional[str] = None
+
+
 class AuthorSummary(BaseModel):
     id: str
     username: str
