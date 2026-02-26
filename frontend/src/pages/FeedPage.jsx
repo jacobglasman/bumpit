@@ -26,11 +26,19 @@ export const FeedPage = ({ user, onPlayPreview }) => {
     fetchFeed();
   }, [fetchFeed]);
 
-  const handleCreatePost = async ({ songUrl, caption }) => {
+  const handleCreatePost = async ({ selectedSong, caption }) => {
     setCreatingPost(true);
     try {
-      const { data } = await apiClient.post("/posts", {
-        song_url: songUrl,
+      const { data } = await apiClient.post("/posts/from-picker", {
+        platform: selectedSong.platform,
+        track_id: selectedSong.track_id,
+        song_url: selectedSong.song_url,
+        track_title: selectedSong.track_title,
+        artist_name: selectedSong.artist_name,
+        album_name: selectedSong.album_name,
+        artwork_url: selectedSong.artwork_url,
+        preview_url: selectedSong.preview_url,
+        embed_url: selectedSong.embed_url,
         caption,
       });
       setPosts((prev) => [data, ...prev]);
