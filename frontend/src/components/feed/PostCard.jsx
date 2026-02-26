@@ -1,0 +1,120 @@
+import { motion, useReducedMotion } from "framer-motion";
+import { ArrowBigUp, ExternalLink, Play } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+
+export const PostCard = ({ post, onBump, onPlayPreview }) => {
+  const reducedMotion = useReducedMotion();
+  const canPlay = Boolean(post.preview_url || post.embed_url);
+  const createdAtLabel = new Date(post.created_at).toLocaleString();
+  const avatarFallback = post.author?.username?.slice(0, 2).toUpperCase() || "BI";
+
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.28 }}
+      data-testid={`post-card-${post.id}`}
+    >
+      <Card className="club-surface panel-elevated rounded-3xl border-white/10 bg-[#09090b]/80 text-zinc-100">
+        <CardContent className="space-y-5 p-5">
+          <div className="flex items-center justify-between gap-3" data-testid={`post-header-${post.id}`}>
+            <Link
+              to={`/profile/${post.author.id}`}
+              className="flex min-h-11 items-center gap-3 rounded-2xl px-1 transition-colors hover:bg-white/5"
+              data-testid={`post-author-link-${post.id}`}
+            >
+              <Avatar className="h-10 w-10 border border-white/10" data-testid={`post-author-avatar-${post.id}`}>
+                <AvatarImage src={post.author.avatar_url} alt={post.author.username} />
+                <AvatarFallback>{avatarFallback}</AvatarFallback>
+              </Avatar>
+              <div>
+                <p className="text-sm font-semibold" data-testid={`post-author-name-${post.id}`}>
+                  {post.author.username}
+                </p>
+                <p className="text-xs text-zinc-400" data-testid={`post-created-at-${post.id}`}>
+                  {createdAtLabel}
+                </p>
+              </div>
+            </Link>
+            <p className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs" data-testid={`post-platform-${post.id}`}>
+              {post.platform === "spotify" ? "Spotify" : "Apple Music"}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-12 gap-4" data-testid={`post-main-content-${post.id}`}>
+            <div className="col-span-4 aspect-square overflow-hidden rounded-2xl bg-zinc-900">
+              <img
+                src={post.artwork_url || "https://images.pexels.com/photos/28248771/pexels-photo-28248771.png"}
+                alt={`${post.track_title} artwork`}
+                className="h-full w-full object-cover grayscale-[20%] transition-[filter] duration-500 hover:grayscale-0"
+                data-testid={`post-artwork-${post.id}`}
+              />
+            </div>
+
+            <div className="col-span-8 space-y-2">
+              <h3 className="line-clamp-2 text-base font-semibold" data-testid={`post-track-title-${post.id}`}>
+                {post.track_title}
+              </h3>
+              <p className="text-sm text-zinc-300" data-testid={`post-track-artist-${post.id}`}>
+                {post.artist_name}
+              </p>
+              {post.caption ? (
+                <p className="line-clamp-3 text-sm text-zinc-200" data-testid={`post-caption-${post.id}`}>
+                  {post.caption}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3" data-testid={`post-actions-${post.id}`}>
+            <Button
+              type="button"
+              onClick={() => onPlayPreview(post)}
+              disabled={!canPlay}
+              className="min-h-11 rounded-full bg-secondary px-4 text-white hover:bg-secondary/90"
+              data-testid={`post-play-button-${post.id}`}
+            >
+              <Play className="h-4 w-4" />
+              Play preview
+            </Button>
+
+            <motion.button
+              type="button"
+              whileTap={reducedMotion ? undefined : { scale: 1.12 }}
+              onClick={() => onBump(post.id)}
+              disabled={post.has_bumped}
+              className={`min-h-11 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
+                post.has_bumped
+                  ? "border-primary/60 bg-primary/20 text-white"
+                  : "border-white/15 bg-white/5 text-zinc-100 hover:bg-white/10"
+              }`}
+              data-testid={`post-bump-button-${post.id}`}
+            >
+              <span className="flex items-center gap-2">
+                <ArrowBigUp className="h-4 w-4" />
+                {post.has_bumped ? "Bumped" : "Bump"}
+                <span data-testid={`post-bump-count-${post.id}`}>{post.bump_count}</span>
+              </span>
+            </motion.button>
+
+            <a
+              href={post.song_url}
+              target="_blank"
+              rel="noreferrer"
+              className="min-h-11 rounded-full border border-white/15 px-4 py-2 text-sm font-semibold text-zinc-200 transition-colors hover:bg-white/10"
+              data-testid={`post-open-source-link-${post.id}`}
+            >
+              <span className="flex items-center gap-2">
+                Open source
+                <ExternalLink className="h-4 w-4" />
+              </span>
+            </a>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.article>
+  );
+};
