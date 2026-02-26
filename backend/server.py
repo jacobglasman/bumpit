@@ -547,6 +547,120 @@ async def get_me(current_user: UserPublic = Depends(get_current_user)) -> Curren
     return CurrentUserResponse(user=current_user, stats=stats)
 
 
+@api_router.get("/integrations/apple/config", response_model=AppleConfigResponse)
+async def get_apple_config(current_user: UserPublic = Depends(get_current_user)) -> AppleConfigResponse:
+    _ = current_user
+    return AppleConfigResponse(configured=apple_configured(), storefront=APPLE_STOREFRONT)
+
+
+@api_router.get("/integrations/apple/developer-token", response_model=AppleDeveloperTokenResponse)
+async def apple_developer_token(current_user: UserPublic = Depends(get_current_user)) -> AppleDeveloperTokenResponse:
+    _ = current_user
+    return AppleDeveloperTokenResponse(
+        developer_token=get_apple_developer_token(),
+        storefront=APPLE_STOREFRONT,
+    )
+
+
+@api_router.get("/integrations/apple/search", response_model=List[AppleSearchTrack])
+async def apple_search_tracks(
+    q: str,
+    limit: int = 12,
+    current_user: UserPublic = Depends(get_current_user),
+) -> List[AppleSearchTrack]:
+    _ = current_user
+    query = q.strip()
+    if not query:
+        return []
+
+    token = get_apple_developer_token()
+    safe_limit = max(1, min(limit, 25))
+
+    try:
+        response = await asyncio.to_thread(
+            requests.get,
+            f"https://api.music.apple.com/v1/catalog/{APPLE_STOREFRONT}/search",
+            params={"term": query, "types": "songs", "limit": safe_limit},
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=10,
+        )
+    except requests.RequestException as exc:
+        raise HTTPException(status_code=502, detail="Apple Music request failed") from exc
+
+    if not response.ok:
+        raise HTTPException(status_code=400, detail="Apple Music search failed")
+
+    payload = response.json()
+    raw_tracks = payload.get("results", {}).get("songs", {}).get("data", [])
+    results: List[AppleSearchTrack] = []
+
+    for item in raw_tracks:
+        attributes = item.get("attributes", {})
+        song_url = attributes.get("url") or ""
+        if not song_url:
+            continue
+
+        artwork_template = attributes.get("artwork", {}).get("url")
+        artwork_url = None
+        if artwork_template:
+            artwork_url = artwork_template.replace("{w}", "512").replace("{h}", "512")
+
+        previews = attributes.get("previews", [])
+        preview_url = previews[0]["url"] if previews and previews[0].get("url") else None
+
+        results.append(
+            AppleSearchTrack(
+                id=item.get("id", ""),
+                platform="apple_music",
+                track_id=item.get("id", ""),
+                song_url=song_url,
+                track_title=attributes.get("name", "Apple Music Track"),
+                artist_name=attributes.get("artistName", "Unknown Artist"),
+                album_name=attributes.get("albumName"),
+                artwork_url=artwork_url,
+                preview_url=preview_url,
+                embed_url=apple_embed_url(song_url),
+            )
+        )
+
+    return results
+
+
+@api_router.post("/posts/from-picker", response_model=PostResponse)
+async def create_post_from_picker(
+    payload: PickerPostCreate,
+    current_user: UserPublic = Depends(get_current_user),
+) -> PostResponse:
+    platform = payload.platform.strip().lower()
+    if platform not in {"apple_music", "spotify"}:
+        raise HTTPException(status_code=400, detail="Unsupported music platform")
+
+    metadata = {
+        "song_url": payload.song_url.strip(),
+        "platform": platform,
+        "track_id": payload.track_id.strip(),
+        "track_title": payload.track_title.strip(),
+        "artist_name": payload.artist_name.strip(),
+        "album_name": payload.album_name.strip() if payload.album_name else None,
+        "artwork_url": payload.artwork_url.strip() if payload.artwork_url else None,
+        "preview_url": payload.preview_url.strip() if payload.preview_url else None,
+        "embed_url": payload.embed_url.strip() if payload.embed_url else None,
+    }
+
+    if not metadata["embed_url"] and platform == "apple_music":
+        metadata["embed_url"] = apple_embed_url(metadata["song_url"])
+
+    if not metadata["embed_url"] and platform == "spotify":
+        metadata["embed_url"] = (
+            f"https://open.spotify.com/embed/track/{metadata['track_id']}?utm_source=generator&theme=0&locale=en-US"
+        )
+
+    post_doc = create_post_document(current_user.id, metadata, payload.caption)
+    await db.posts.insert_one(post_doc.copy())
+    enriched = await build_post_responses([post_doc], current_user.id)
+    return enriched[0]
+
+
 @api_router.post("/posts", response_model=PostResponse)
 async def create_post(payload: SongPostCreate, current_user: UserPublic = Depends(get_current_user)) -> PostResponse:
     metadata = await fetch_song_metadata(payload.song_url.strip())
