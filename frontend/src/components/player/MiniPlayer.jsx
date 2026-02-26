@@ -69,6 +69,20 @@ export const MiniPlayer = ({ track, onClose }) => {
         />
       )}
 
+      {track.song_url && (
+        <div className="mt-3" data-testid="mini-player-fallback-wrap">
+          <a
+            href={track.song_url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center rounded-full border border-white/20 bg-white/5 px-4 py-2 text-sm font-semibold text-zinc-100 transition-colors hover:bg-white/10"
+            data-testid="mini-player-open-source-link"
+          >
+            Open in source app
+          </a>
+        </div>
+      )}
+
       {!canUseAudio && !canUseIframe && (
         <p className="text-sm text-zinc-300" data-testid="mini-player-unavailable-message">
           Preview is unavailable for this track.
