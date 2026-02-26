@@ -452,6 +452,24 @@ async def build_post_responses(posts: List[Dict], viewer_user_id: str) -> List[P
     return response
 
 
+def create_post_document(author_id: str, metadata: Dict[str, Optional[str]], caption: str) -> Dict[str, Optional[str]]:
+    return {
+        "id": str(uuid.uuid4()),
+        "author_id": author_id,
+        "song_url": metadata["song_url"],
+        "caption": caption.strip(),
+        "platform": metadata["platform"],
+        "track_id": metadata["track_id"],
+        "track_title": metadata["track_title"],
+        "artist_name": metadata["artist_name"],
+        "album_name": metadata.get("album_name"),
+        "artwork_url": metadata.get("artwork_url"),
+        "preview_url": metadata.get("preview_url"),
+        "embed_url": metadata.get("embed_url"),
+        "created_at": now_iso(),
+    }
+
+
 @api_router.get("/")
 async def root() -> Dict[str, str]:
     return {"message": "BumpIt API is running"}
