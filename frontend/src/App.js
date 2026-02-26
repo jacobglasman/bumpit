@@ -169,7 +169,7 @@ function App() {
             <MiniPlayer track={activeTrack} onClose={() => setActiveTrack(null)} />
           )}
 
-          <Toaster position="top-right" />
+          <Toaster position="bottom-right" />
         </div>
       </BrowserRouter>
     </ThemeProvider>
