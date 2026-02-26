@@ -1,0 +1,47 @@
+{
+  "summary": "Validated new picker-first song posting changes across backend and frontend using public preview URL. Apple/Spotify credentials are intentionally missing; graceful fallback behavior was verified.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "End-to-end picker song selection from Apple popup to post submit",
+        "issue": "Cannot complete real popup track selection in this environment because Apple MusicKit credentials are missing (expected per request).",
+        "affected_selectors": [
+          "[data-testid=\"song-picker-apple-connect-button\"]",
+          "[data-testid=\"create-post-submit-button\"]"
+        ]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_bumpit_api.py",
+    "/app/backend/tests/test_picker_integration.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "When Apple MusicKit credentials are available, re-run full UI flow: connect Apple -> search -> select -> caption -> post.",
+    "When Spotify credentials are added, replace placeholder tab with OAuth picker and add regression coverage mirroring Apple flow."
+  ],
+  "critical_code_review_comments": [
+    "backend/server.py: /integrations/apple/search catches network errors as 502 but maps non-OK Apple API responses to 400; consider propagating upstream status/error body for easier production RCA.",
+    "Song picker relies on runtime-loaded MusicKit script without explicit timeout/retry UI state; transient CDN failures may appear as generic connection errors."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_picker_integration.py",
+    "/app/test_reports/iteration_2.json"
+  ],
+  "success_rate": {
+    "backend": "100%",
+    "frontend": "88%"
+  },
+  "seed_data_creation": "Created TEST_/ui_reg2_* users and picker-post test data via API tests.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend regression now includes picker+Apple integration coverage in /app/backend/tests/test_picker_integration.py (5 tests). UI verified picker-only form, Apple tab/connect CTA, Spotify disabled placeholder, and feed/discover/profile navigation. Full picker selection-post e2e remains blocked until Apple credentials are provided.",
+  "rca of the issue": "No implementation defects found for missing-credential behavior: backend intentionally returns configured=false on /integrations/apple/config and 400 not-configured on token/search endpoints; frontend displays matching toast and keeps app stable."
+}
