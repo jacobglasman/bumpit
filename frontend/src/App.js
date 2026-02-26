@@ -1,53 +1,177 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { ThemeProvider } from "next-themes";
+import { Toaster, toast } from "@/components/ui/sonner";
+import { apiClient, setAuthToken } from "@/lib/api";
+import { AuthPage } from "@/components/auth/AuthPage";
+import { AppShell } from "@/components/layout/AppShell";
+import { FeedPage } from "@/pages/FeedPage";
+import { DiscoverPage } from "@/pages/DiscoverPage";
+import { ProfilePage } from "@/pages/ProfilePage";
+import { MiniPlayer } from "@/components/player/MiniPlayer";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+const SESSION_KEY = "bumpit-session";
 
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
+const readSession = () => {
+  const raw = localStorage.getItem(SESSION_KEY);
+  if (!raw) return { token: "", user: null };
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return { token: "", user: null };
+  }
+};
 
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
+const saveSession = (session) => {
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+};
 
-  return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
+const clearSession = () => {
+  localStorage.removeItem(SESSION_KEY);
+};
+
+const ProtectedRoute = ({ token, children }) => {
+  if (!token) {
+    return <Navigate to="/auth" replace />;
+  }
+  return children;
 };
 
 function App() {
+  const [session, setSession] = useState(readSession());
+  const [authLoading, setAuthLoading] = useState(true);
+  const [activeTrack, setActiveTrack] = useState(null);
+
+  useEffect(() => {
+    document.documentElement.classList.add("dark");
+  }, []);
+
+  useEffect(() => {
+    const validateSession = async () => {
+      if (!session.token) {
+        setAuthToken("");
+        setAuthLoading(false);
+        return;
+      }
+
+      try {
+        setAuthToken(session.token);
+        const { data } = await apiClient.get("/auth/me");
+        const nextSession = { token: session.token, user: data.user };
+        setSession(nextSession);
+        saveSession(nextSession);
+      } catch {
+        setSession({ token: "", user: null });
+        clearSession();
+        setAuthToken("");
+        toast.error("Your session expired. Please log in again.");
+      } finally {
+        setAuthLoading(false);
+      }
+    };
+
+    validateSession();
+  }, [session.token]);
+
+  const handleAuthSuccess = ({ token, user }) => {
+    const nextSession = { token, user };
+    setSession(nextSession);
+    saveSession(nextSession);
+    setAuthToken(token);
+  };
+
+  const handleLogout = () => {
+    clearSession();
+    setAuthToken("");
+    setSession({ token: "", user: null });
+    setActiveTrack(null);
+    toast.success("Logged out successfully.");
+  };
+
+  if (authLoading) {
+    return (
+      <div
+        className="app-root flex min-h-screen items-center justify-center"
+        data-testid="app-auth-loading"
+      >
+        <p className="text-sm text-zinc-300" data-testid="app-auth-loading-text">
+          Loading BumpIt...
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div className="App">
+    <ThemeProvider attribute="class" defaultTheme="dark" forcedTheme="dark" enableSystem={false}>
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
+        <div className="app-root" data-testid="app-root">
+          <div className="noise-layer" aria-hidden="true" />
+
+          <Routes>
+            <Route
+              path="/auth"
+              element={
+                session.token ? (
+                  <Navigate to="/feed" replace />
+                ) : (
+                  <AuthPage onAuthSuccess={handleAuthSuccess} />
+                )
+              }
+            />
+
+            <Route
+              path="/feed"
+              element={
+                <ProtectedRoute token={session.token}>
+                  <AppShell user={session.user} onLogout={handleLogout}>
+                    <FeedPage user={session.user} onPlayPreview={setActiveTrack} />
+                  </AppShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/discover"
+              element={
+                <ProtectedRoute token={session.token}>
+                  <AppShell user={session.user} onLogout={handleLogout}>
+                    <DiscoverPage />
+                  </AppShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/profile/:userId"
+              element={
+                <ProtectedRoute token={session.token}>
+                  <AppShell user={session.user} onLogout={handleLogout}>
+                    <ProfilePage currentUser={session.user} onPlayPreview={setActiveTrack} />
+                  </AppShell>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/profile"
+              element={
+                session.user ? <Navigate to={`/profile/${session.user.id}`} replace /> : <Navigate to="/auth" replace />
+              }
+            />
+
+            <Route path="/" element={<Navigate to={session.token ? "/feed" : "/auth"} replace />} />
+            <Route path="*" element={<Navigate to={session.token ? "/feed" : "/auth"} replace />} />
+          </Routes>
+
+          {session.token && (
+            <MiniPlayer track={activeTrack} onClose={() => setActiveTrack(null)} />
+          )}
+
+          <Toaster position="top-right" />
+        </div>
       </BrowserRouter>
-    </div>
+    </ThemeProvider>
   );
 }
 
