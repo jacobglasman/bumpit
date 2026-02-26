@@ -87,6 +87,7 @@ function App() {
     setSession({ token: "", user: null });
     setActiveTrack(null);
     toast.success("Logged out successfully.");
+    window.location.replace("/auth");
   };
 
   if (authLoading) {
