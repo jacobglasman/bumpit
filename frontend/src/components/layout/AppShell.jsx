@@ -84,7 +84,7 @@ export const AppShell = ({ user, onLogout, children }) => {
               Club notes
             </p>
             <p className="mt-3 text-sm text-zinc-200" data-testid="right-panel-copy">
-              Share a Spotify or Apple Music link, then tap bump on friends tracks to push them up the vibe graph.
+              Open the music app picker, select a track, post with a caption, then bump friends tracks to push them up the vibe graph.
             </p>
           </div>
         </aside>
