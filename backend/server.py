@@ -1,89 +1,635 @@
-from fastapi import FastAPI, APIRouter
-from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
-import os
+from datetime import datetime, timedelta, timezone
 import logging
+import os
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+import re
+from typing import Dict, List, Optional
 import uuid
-from datetime import datetime, timezone
+from urllib.parse import parse_qs, urlparse
+
+from dotenv import load_dotenv
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jose import JWTError, jwt
+from motor.motor_asyncio import AsyncIOMotorClient
+from passlib.context import CryptContext
+from pydantic import BaseModel, EmailStr, Field
+from pymongo import ASCENDING, DESCENDING
+from pymongo.errors import DuplicateKeyError
+import requests
+from starlette.middleware.cors import CORSMiddleware
 
 
 ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
+load_dotenv(ROOT_DIR / ".env")
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
+mongo_url = os.environ["MONGO_URL"]
 client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+db = client[os.environ["DB_NAME"]]
 
-# Create the main app without a prefix
-app = FastAPI()
+JWT_SECRET = os.environ["JWT_SECRET"]
+JWT_ALGORITHM = "HS256"
+TOKEN_EXPIRY_DAYS = 7
 
-# Create a router with the /api prefix
+security = HTTPBearer()
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+app = FastAPI(title="BumpIt API")
 api_router = APIRouter(prefix="/api")
 
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
 
-# Add your routes to the router instead of directly to app
+def create_access_token(user_id: str) -> str:
+    expires_at = datetime.now(timezone.utc) + timedelta(days=TOKEN_EXPIRY_DAYS)
+    payload = {"sub": user_id, "exp": expires_at}
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+
+def hash_password(password: str) -> str:
+    return pwd_context.hash(password)
+
+
+def verify_password(plain_password: str, password_hash: str) -> bool:
+    return pwd_context.verify(plain_password, password_hash)
+
+
+def normalize_email(email: str) -> str:
+    return email.strip().lower()
+
+
+def normalize_username(username: str) -> str:
+    return username.strip()
+
+
+def spotify_track_id(song_url: str) -> Optional[str]:
+    patterns = [
+        r"(?:open\.)?spotify\.com/track/([A-Za-z0-9]+)",
+        r"spotify:track:([A-Za-z0-9]+)",
+    ]
+    for pattern in patterns:
+        match = re.search(pattern, song_url)
+        if match:
+            return match.group(1)
+    return None
+
+
+def apple_track_id(song_url: str) -> Optional[str]:
+    parsed = urlparse(song_url)
+    query = parse_qs(parsed.query)
+    if query.get("i"):
+        return query["i"][0]
+    song_match = re.search(r"/song/[^/]+/(\d+)", song_url)
+    if song_match:
+        return song_match.group(1)
+    return None
+
+
+def apple_embed_url(source_url: str) -> str:
+    parsed = urlparse(source_url)
+    query_part = f"?{parsed.query}" if parsed.query else ""
+    return f"https://embed.music.apple.com{parsed.path}{query_part}"
+
+
+def safe_avatar(username: str) -> str:
+    return f"https://api.dicebear.com/9.x/shapes/svg?seed={username}"
+
+
+class RegisterInput(BaseModel):
+    username: str = Field(min_length=2, max_length=40)
+    email: EmailStr
+    password: str = Field(min_length=6, max_length=128)
+
+
+class LoginInput(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=6, max_length=128)
+
+
+class SongPostCreate(BaseModel):
+    song_url: str = Field(min_length=8, max_length=400)
+    caption: str = Field(default="", max_length=280)
+
+
+class AuthorSummary(BaseModel):
+    id: str
+    username: str
+    avatar_url: str
+
+
+class UserPublic(BaseModel):
+    id: str
+    username: str
+    email: EmailStr
+    bio: str
+    avatar_url: str
+    created_at: str
+
+
+class AuthResponse(BaseModel):
+    token: str
+    user: UserPublic
+
+
+class UserStats(BaseModel):
+    followers: int
+    following: int
+    posts: int
+
+
+class CurrentUserResponse(BaseModel):
+    user: UserPublic
+    stats: UserStats
+
+
+class PostResponse(BaseModel):
+    id: str
+    author_id: str
+    author: AuthorSummary
+    song_url: str
+    caption: str
+    platform: str
+    track_id: str
+    track_title: str
+    artist_name: str
+    album_name: Optional[str] = None
+    artwork_url: Optional[str] = None
+    preview_url: Optional[str] = None
+    embed_url: Optional[str] = None
+    created_at: str
+    bump_count: int
+    has_bumped: bool
+
+
+class FollowUserResponse(BaseModel):
+    id: str
+    username: str
+    bio: str
+    avatar_url: str
+    follower_count: int
+    is_following: bool
+
+
+class FollowActionResponse(BaseModel):
+    following_user_id: str
+    status: str
+
+
+class BumpResponse(BaseModel):
+    post_id: str
+    bump_count: int
+    has_bumped: bool
+    message: str
+
+
+class ProfileResponse(BaseModel):
+    user: UserPublic
+    stats: UserStats
+    is_following: bool
+    posts: List[PostResponse]
+
+
+@app.on_event("startup")
+async def setup_indexes() -> None:
+    await db.users.create_index([("email", ASCENDING)], unique=True)
+    await db.users.create_index([("username_key", ASCENDING)], unique=True)
+    await db.follows.create_index([("follower_id", ASCENDING), ("following_id", ASCENDING)], unique=True)
+    await db.bumps.create_index([("user_id", ASCENDING), ("post_id", ASCENDING)], unique=True)
+    await db.posts.create_index([("created_at", DESCENDING)])
+
+
+@app.on_event("shutdown")
+async def shutdown_db_client() -> None:
+    client.close()
+
+
+async def get_user_stats(user_id: str) -> UserStats:
+    follower_count = await db.follows.count_documents({"following_id": user_id})
+    following_count = await db.follows.count_documents({"follower_id": user_id})
+    post_count = await db.posts.count_documents({"author_id": user_id})
+    return UserStats(followers=follower_count, following=following_count, posts=post_count)
+
+
+async def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+) -> UserPublic:
+    token = credentials.credentials
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        user_id = payload.get("sub")
+        if not user_id:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+    except JWTError as exc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token") from exc
+
+    user_doc = await db.users.find_one(
+        {"id": user_id},
+        {"_id": 0, "password_hash": 0, "username_key": 0},
+    )
+    if not user_doc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    return UserPublic(**user_doc)
+
+
+async def fetch_song_metadata(song_url: str) -> Dict[str, Optional[str]]:
+    if "spotify.com" in song_url:
+        track_id = spotify_track_id(song_url)
+        if not track_id:
+            raise HTTPException(status_code=400, detail="Please provide a valid Spotify track link")
+
+        canonical_url = f"https://open.spotify.com/track/{track_id}"
+        title = "Spotify Track"
+        artist_name = "Unknown Artist"
+        artwork_url = None
+        try:
+            response = requests.get(
+                "https://open.spotify.com/oembed",
+                params={"url": canonical_url},
+                timeout=8,
+            )
+            if response.ok:
+                payload = response.json()
+                title = payload.get("title") or title
+                artist_name = payload.get("author_name") or artist_name
+                artwork_url = payload.get("thumbnail_url")
+        except requests.RequestException:
+            pass
+
+        return {
+            "song_url": canonical_url,
+            "platform": "spotify",
+            "track_id": track_id,
+            "track_title": title,
+            "artist_name": artist_name,
+            "album_name": None,
+            "artwork_url": artwork_url,
+            "preview_url": None,
+            "embed_url": f"https://open.spotify.com/embed/track/{track_id}?utm_source=generator",
+        }
+
+    if "music.apple.com" in song_url:
+        track_id = apple_track_id(song_url)
+        if not track_id:
+            raise HTTPException(
+                status_code=400,
+                detail="Please share an Apple Music song link that contains a track id",
+            )
+
+        track_title = "Apple Music Track"
+        artist_name = "Unknown Artist"
+        album_name = None
+        artwork_url = None
+        preview_url = None
+        canonical_url = song_url
+        try:
+            response = requests.get(
+                "https://itunes.apple.com/lookup",
+                params={"id": track_id},
+                timeout=8,
+            )
+            if response.ok:
+                payload = response.json()
+                if payload.get("results"):
+                    song = payload["results"][0]
+                    track_title = song.get("trackName") or track_title
+                    artist_name = song.get("artistName") or artist_name
+                    album_name = song.get("collectionName")
+                    artwork_url = song.get("artworkUrl100")
+                    preview_url = song.get("previewUrl")
+                    canonical_url = song.get("trackViewUrl") or canonical_url
+        except requests.RequestException:
+            pass
+
+        return {
+            "song_url": canonical_url,
+            "platform": "apple_music",
+            "track_id": track_id,
+            "track_title": track_title,
+            "artist_name": artist_name,
+            "album_name": album_name,
+            "artwork_url": artwork_url,
+            "preview_url": preview_url,
+            "embed_url": apple_embed_url(canonical_url),
+        }
+
+    raise HTTPException(status_code=400, detail="Only Spotify and Apple Music links are supported")
+
+
+async def build_post_responses(posts: List[Dict], viewer_user_id: str) -> List[PostResponse]:
+    if not posts:
+        return []
+
+    author_ids = sorted({post["author_id"] for post in posts})
+    authors = await db.users.find(
+        {"id": {"$in": author_ids}},
+        {"_id": 0, "id": 1, "username": 1, "avatar_url": 1},
+    ).to_list(200)
+    author_map = {author["id"]: author for author in authors}
+
+    post_ids = [post["id"] for post in posts]
+    bump_docs = await db.bumps.find(
+        {"post_id": {"$in": post_ids}},
+        {"_id": 0, "post_id": 1, "user_id": 1},
+    ).to_list(5000)
+
+    bump_counter: Dict[str, int] = {}
+    bumped_by_viewer: set[str] = set()
+    for bump in bump_docs:
+        bump_post_id = bump["post_id"]
+        bump_counter[bump_post_id] = bump_counter.get(bump_post_id, 0) + 1
+        if bump["user_id"] == viewer_user_id:
+            bumped_by_viewer.add(bump_post_id)
+
+    response: List[PostResponse] = []
+    for post in posts:
+        author = author_map.get(
+            post["author_id"],
+            {"id": post["author_id"], "username": "Unknown", "avatar_url": safe_avatar("Unknown")},
+        )
+        response.append(
+            PostResponse(
+                id=post["id"],
+                author_id=post["author_id"],
+                author=AuthorSummary(**author),
+                song_url=post["song_url"],
+                caption=post.get("caption", ""),
+                platform=post["platform"],
+                track_id=post["track_id"],
+                track_title=post["track_title"],
+                artist_name=post["artist_name"],
+                album_name=post.get("album_name"),
+                artwork_url=post.get("artwork_url"),
+                preview_url=post.get("preview_url"),
+                embed_url=post.get("embed_url"),
+                created_at=post["created_at"],
+                bump_count=bump_counter.get(post["id"], 0),
+                has_bumped=post["id"] in bumped_by_viewer,
+            )
+        )
+
+    return response
+
+
 @api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+async def root() -> Dict[str, str]:
+    return {"message": "BumpIt API is running"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+@api_router.post("/auth/register", response_model=AuthResponse)
+async def register(payload: RegisterInput) -> AuthResponse:
+    username = normalize_username(payload.username)
+    email = normalize_email(payload.email)
+    username_key = username.lower()
 
-# Include the router in the main app
+    existing_email = await db.users.find_one({"email": email}, {"_id": 0, "id": 1})
+    if existing_email:
+        raise HTTPException(status_code=400, detail="Email is already registered")
+
+    existing_username = await db.users.find_one({"username_key": username_key}, {"_id": 0, "id": 1})
+    if existing_username:
+        raise HTTPException(status_code=400, detail="Username is already taken")
+
+    user_id = str(uuid.uuid4())
+    created_at = now_iso()
+    user_doc = {
+        "id": user_id,
+        "username": username,
+        "username_key": username_key,
+        "email": email,
+        "password_hash": hash_password(payload.password),
+        "bio": "Sharing tracks on BumpIt",
+        "avatar_url": safe_avatar(username),
+        "created_at": created_at,
+    }
+
+    try:
+        await db.users.insert_one(user_doc.copy())
+    except DuplicateKeyError as exc:
+        raise HTTPException(status_code=400, detail="User already exists") from exc
+
+    public_user = UserPublic(
+        id=user_doc["id"],
+        username=user_doc["username"],
+        email=user_doc["email"],
+        bio=user_doc["bio"],
+        avatar_url=user_doc["avatar_url"],
+        created_at=user_doc["created_at"],
+    )
+    token = create_access_token(user_id)
+    return AuthResponse(token=token, user=public_user)
+
+
+@api_router.post("/auth/login", response_model=AuthResponse)
+async def login(payload: LoginInput) -> AuthResponse:
+    email = normalize_email(payload.email)
+    user_doc = await db.users.find_one({"email": email}, {"_id": 0})
+    if not user_doc:
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+
+    if not verify_password(payload.password, user_doc["password_hash"]):
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+
+    token = create_access_token(user_doc["id"])
+    public_user = UserPublic(
+        id=user_doc["id"],
+        username=user_doc["username"],
+        email=user_doc["email"],
+        bio=user_doc["bio"],
+        avatar_url=user_doc["avatar_url"],
+        created_at=user_doc["created_at"],
+    )
+    return AuthResponse(token=token, user=public_user)
+
+
+@api_router.get("/auth/me", response_model=CurrentUserResponse)
+async def get_me(current_user: UserPublic = Depends(get_current_user)) -> CurrentUserResponse:
+    stats = await get_user_stats(current_user.id)
+    return CurrentUserResponse(user=current_user, stats=stats)
+
+
+@api_router.post("/posts", response_model=PostResponse)
+async def create_post(payload: SongPostCreate, current_user: UserPublic = Depends(get_current_user)) -> PostResponse:
+    metadata = await fetch_song_metadata(payload.song_url.strip())
+    post_doc = {
+        "id": str(uuid.uuid4()),
+        "author_id": current_user.id,
+        "song_url": metadata["song_url"],
+        "caption": payload.caption.strip(),
+        "platform": metadata["platform"],
+        "track_id": metadata["track_id"],
+        "track_title": metadata["track_title"],
+        "artist_name": metadata["artist_name"],
+        "album_name": metadata.get("album_name"),
+        "artwork_url": metadata.get("artwork_url"),
+        "preview_url": metadata.get("preview_url"),
+        "embed_url": metadata.get("embed_url"),
+        "created_at": now_iso(),
+    }
+    await db.posts.insert_one(post_doc.copy())
+    enriched = await build_post_responses([post_doc], current_user.id)
+    return enriched[0]
+
+
+@api_router.get("/feed", response_model=List[PostResponse])
+async def get_feed(
+    limit: int = 50,
+    current_user: UserPublic = Depends(get_current_user),
+) -> List[PostResponse]:
+    follow_docs = await db.follows.find(
+        {"follower_id": current_user.id},
+        {"_id": 0, "following_id": 1},
+    ).to_list(2000)
+    author_ids = [current_user.id, *[doc["following_id"] for doc in follow_docs]]
+
+    posts = await db.posts.find(
+        {"author_id": {"$in": author_ids}},
+        {"_id": 0},
+    ).sort("created_at", DESCENDING).limit(limit).to_list(limit)
+    return await build_post_responses(posts, current_user.id)
+
+
+@api_router.get("/users/discover", response_model=List[FollowUserResponse])
+async def discover_users(
+    q: str = "",
+    current_user: UserPublic = Depends(get_current_user),
+) -> List[FollowUserResponse]:
+    lookup = {"id": {"$ne": current_user.id}}
+    if q.strip():
+        lookup["$or"] = [
+            {"username": {"$regex": q.strip(), "$options": "i"}},
+            {"bio": {"$regex": q.strip(), "$options": "i"}},
+        ]
+
+    users = await db.users.find(
+        lookup,
+        {"_id": 0, "password_hash": 0, "username_key": 0, "email": 0},
+    ).limit(30).to_list(30)
+    if not users:
+        return []
+
+    user_ids = [user["id"] for user in users]
+    following_docs = await db.follows.find(
+        {"follower_id": current_user.id, "following_id": {"$in": user_ids}},
+        {"_id": 0, "following_id": 1},
+    ).to_list(1000)
+    following_ids = {doc["following_id"] for doc in following_docs}
+
+    response: List[FollowUserResponse] = []
+    for user in users:
+        follower_count = await db.follows.count_documents({"following_id": user["id"]})
+        response.append(
+            FollowUserResponse(
+                id=user["id"],
+                username=user["username"],
+                bio=user.get("bio", ""),
+                avatar_url=user.get("avatar_url", safe_avatar(user["username"])),
+                follower_count=follower_count,
+                is_following=user["id"] in following_ids,
+            )
+        )
+    return response
+
+
+@api_router.post("/users/{user_id}/follow", response_model=FollowActionResponse)
+async def follow_user(user_id: str, current_user: UserPublic = Depends(get_current_user)) -> FollowActionResponse:
+    if user_id == current_user.id:
+        raise HTTPException(status_code=400, detail="You cannot follow yourself")
+
+    target = await db.users.find_one({"id": user_id}, {"_id": 0, "id": 1})
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    relationship = {
+        "id": str(uuid.uuid4()),
+        "follower_id": current_user.id,
+        "following_id": user_id,
+        "created_at": now_iso(),
+    }
+    try:
+        await db.follows.insert_one(relationship.copy())
+    except DuplicateKeyError:
+        return FollowActionResponse(following_user_id=user_id, status="already_following")
+    return FollowActionResponse(following_user_id=user_id, status="followed")
+
+
+@api_router.delete("/users/{user_id}/follow", response_model=FollowActionResponse)
+async def unfollow_user(user_id: str, current_user: UserPublic = Depends(get_current_user)) -> FollowActionResponse:
+    await db.follows.delete_one({"follower_id": current_user.id, "following_id": user_id})
+    return FollowActionResponse(following_user_id=user_id, status="unfollowed")
+
+
+@api_router.post("/posts/{post_id}/bump", response_model=BumpResponse)
+async def bump_post(post_id: str, current_user: UserPublic = Depends(get_current_user)) -> BumpResponse:
+    post = await db.posts.find_one({"id": post_id}, {"_id": 0, "id": 1})
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+
+    bump_doc = {
+        "id": str(uuid.uuid4()),
+        "post_id": post_id,
+        "user_id": current_user.id,
+        "created_at": now_iso(),
+    }
+    try:
+        await db.bumps.insert_one(bump_doc.copy())
+        message = "Track bumped"
+    except DuplicateKeyError:
+        message = "Already bumped"
+
+    bump_count = await db.bumps.count_documents({"post_id": post_id})
+    return BumpResponse(post_id=post_id, bump_count=bump_count, has_bumped=True, message=message)
+
+
+@api_router.get("/profile/{user_id}", response_model=ProfileResponse)
+async def get_profile(user_id: str, current_user: UserPublic = Depends(get_current_user)) -> ProfileResponse:
+    target_user_id = current_user.id if user_id == "me" else user_id
+
+    user_doc = await db.users.find_one(
+        {"id": target_user_id},
+        {"_id": 0, "password_hash": 0, "username_key": 0},
+    )
+    if not user_doc:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    raw_posts = await db.posts.find(
+        {"author_id": target_user_id},
+        {"_id": 0},
+    ).sort("created_at", DESCENDING).to_list(200)
+
+    posts = await build_post_responses(raw_posts, current_user.id)
+    stats = await get_user_stats(target_user_id)
+
+    is_following = False
+    if target_user_id != current_user.id:
+        existing_follow = await db.follows.find_one(
+            {"follower_id": current_user.id, "following_id": target_user_id},
+            {"_id": 0, "id": 1},
+        )
+        is_following = bool(existing_follow)
+
+    return ProfileResponse(
+        user=UserPublic(**user_doc),
+        stats=stats,
+        is_following=is_following,
+        posts=posts,
+    )
+
+
 app.include_router(api_router)
 
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origins=os.environ["CORS_ORIGINS"].split(","),
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Configure logging
+
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
 logger = logging.getLogger(__name__)
-
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    client.close()
