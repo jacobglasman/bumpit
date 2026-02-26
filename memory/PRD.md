@@ -1,0 +1,54 @@
+# PRD — BumpIt
+
+## Original Problem Statement
+build me a social media app called BumpIt where you can share songs with friends and you have your own profile and you can upvote your friends posts (bumping)
+
+## User Choices Captured
+- Song sharing: post directly from Spotify/Apple Music links with playable preview
+- Accounts: email + password signup/login
+- Friends system: follow/unfollow users
+- Bumping behavior: one bump per user per post
+- Design vibe: dark music-club aesthetic
+
+## Architecture Decisions
+- Frontend: React + React Router + Shadcn UI + Tailwind + Framer Motion
+- Backend: FastAPI + MongoDB (Motor)
+- Auth: JWT bearer token auth with bcrypt password hashing
+- Data model: `users`, `posts`, `follows`, `bumps` collections (UUID ids, `_id` excluded from responses)
+- Song metadata: link parsing for Spotify/Apple Music, with embeddable preview URLs and mini-player fallback link
+
+## Implemented
+- Auth flows: signup, login, get current user
+- Social graph: discover users, follow/unfollow
+- Posts: create song post from Spotify/Apple Music URL + caption
+- Feed: show own + followed users posts
+- Profile: user profile with stats and post history
+- Bumping: one bump per user per post (enforced in backend)
+- Mini player: preview panel (iframe/audio when available) + fallback “Open in source app”
+- UI: dark club-themed responsive layout, bottom mobile nav, glass panels, typography + motion polish
+- Stability improvements: async-safe metadata requests and optimized follower counting query
+
+## Known Constraint
+- Spotify embedded player may show provider-side runtime locale error in some headless/constrained environments; BumpIt now provides a direct fallback link in mini-player.
+
+## Prioritized Backlog
+### P0
+- Add comments on posts and post detail thread
+- Improve Spotify metadata reliability (track title/artist) without user friction
+- Add robust preview availability indicators per platform
+
+### P1
+- Editable profile (bio, avatar upload)
+- Notifications for new followers and bumps
+- Infinite scroll + pagination for feed/discover
+
+### P2
+- Repost feature and hashtag/topic discovery
+- Curated “Top bumped this week” leaderboard
+- Smart recommendations based on follow graph and bump behavior
+
+## Next Tasks
+1. Add post comments and thread UI/API.
+2. Add profile edit endpoint and frontend form.
+3. Add pagination for feed/discover endpoints and UI.
+4. Add notification model + unread badge in navigation.
