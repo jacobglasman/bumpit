@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timedelta, timezone
 import logging
 import os
@@ -244,7 +245,8 @@ async def fetch_song_metadata(song_url: str) -> Dict[str, Optional[str]]:
         artist_name = "Unknown Artist"
         artwork_url = None
         try:
-            response = requests.get(
+            response = await asyncio.to_thread(
+                requests.get,
                 "https://open.spotify.com/oembed",
                 params={"url": canonical_url},
                 timeout=8,
@@ -266,7 +268,7 @@ async def fetch_song_metadata(song_url: str) -> Dict[str, Optional[str]]:
             "album_name": None,
             "artwork_url": artwork_url,
             "preview_url": None,
-            "embed_url": f"https://open.spotify.com/embed/track/{track_id}?utm_source=generator",
+            "embed_url": f"https://open.spotify.com/embed/track/{track_id}?utm_source=generator&theme=0&locale=en-US",
         }
 
     if "music.apple.com" in song_url:
@@ -284,7 +286,8 @@ async def fetch_song_metadata(song_url: str) -> Dict[str, Optional[str]]:
         preview_url = None
         canonical_url = song_url
         try:
-            response = requests.get(
+            response = await asyncio.to_thread(
+                requests.get,
                 "https://itunes.apple.com/lookup",
                 params={"id": track_id},
                 timeout=8,
@@ -516,16 +519,23 @@ async def discover_users(
     ).to_list(1000)
     following_ids = {doc["following_id"] for doc in following_docs}
 
+    follower_count_docs = await db.follows.aggregate(
+        [
+            {"$match": {"following_id": {"$in": user_ids}}},
+            {"$group": {"_id": "$following_id", "count": {"$sum": 1}}},
+        ]
+    ).to_list(1000)
+    follower_count_map = {entry["_id"]: entry["count"] for entry in follower_count_docs}
+
     response: List[FollowUserResponse] = []
     for user in users:
-        follower_count = await db.follows.count_documents({"following_id": user["id"]})
         response.append(
             FollowUserResponse(
                 id=user["id"],
                 username=user["username"],
                 bio=user.get("bio", ""),
                 avatar_url=user.get("avatar_url", safe_avatar(user["username"])),
-                follower_count=follower_count,
+                follower_count=follower_count_map.get(user["id"], 0),
                 is_following=user["id"] in following_ids,
             )
         )
