@@ -4,7 +4,8 @@ import logging
 import os
 from pathlib import Path
 import re
-from typing import Dict, List, Optional
+import time
+from typing import Any, Dict, List, Optional
 import uuid
 from urllib.parse import parse_qs, urlparse
 
@@ -31,6 +32,13 @@ db = client[os.environ["DB_NAME"]]
 JWT_SECRET = os.environ["JWT_SECRET"]
 JWT_ALGORITHM = "HS256"
 TOKEN_EXPIRY_DAYS = 7
+
+APPLE_TEAM_ID = os.environ.get("APPLE_TEAM_ID")
+APPLE_KEY_ID = os.environ.get("APPLE_KEY_ID")
+APPLE_PRIVATE_KEY = os.environ.get("APPLE_PRIVATE_KEY")
+APPLE_STOREFRONT = os.environ.get("APPLE_STOREFRONT")
+
+apple_token_cache: Dict[str, Any] = {"token": None, "expires_at": 0}
 
 security = HTTPBearer()
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -96,6 +104,39 @@ def apple_embed_url(source_url: str) -> str:
 
 def safe_avatar(username: str) -> str:
     return f"https://api.dicebear.com/9.x/shapes/svg?seed={username}"
+
+
+def apple_configured() -> bool:
+    return bool(APPLE_TEAM_ID and APPLE_KEY_ID and APPLE_PRIVATE_KEY and APPLE_STOREFRONT)
+
+
+def get_apple_private_key() -> str:
+    if not APPLE_PRIVATE_KEY:
+        raise HTTPException(status_code=400, detail="Apple Music is not configured")
+    return APPLE_PRIVATE_KEY.replace("\\n", "\n")
+
+
+def get_apple_developer_token() -> str:
+    if not apple_configured():
+        raise HTTPException(status_code=400, detail="Apple Music integration is not configured yet")
+
+    now = int(time.time())
+    if apple_token_cache["token"] and apple_token_cache["expires_at"] > now + 60:
+        return apple_token_cache["token"]
+
+    payload = {
+        "iss": APPLE_TEAM_ID,
+        "iat": now,
+        "exp": now + 3600,
+    }
+    headers = {
+        "kid": APPLE_KEY_ID,
+        "alg": "ES256",
+    }
+    token = jwt.encode(payload, get_apple_private_key(), algorithm="ES256", headers=headers)
+    apple_token_cache["token"] = token
+    apple_token_cache["expires_at"] = payload["exp"]
+    return token
 
 
 class RegisterInput(BaseModel):
