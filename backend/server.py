@@ -664,21 +664,7 @@ async def create_post_from_picker(
 @api_router.post("/posts", response_model=PostResponse)
 async def create_post(payload: SongPostCreate, current_user: UserPublic = Depends(get_current_user)) -> PostResponse:
     metadata = await fetch_song_metadata(payload.song_url.strip())
-    post_doc = {
-        "id": str(uuid.uuid4()),
-        "author_id": current_user.id,
-        "song_url": metadata["song_url"],
-        "caption": payload.caption.strip(),
-        "platform": metadata["platform"],
-        "track_id": metadata["track_id"],
-        "track_title": metadata["track_title"],
-        "artist_name": metadata["artist_name"],
-        "album_name": metadata.get("album_name"),
-        "artwork_url": metadata.get("artwork_url"),
-        "preview_url": metadata.get("preview_url"),
-        "embed_url": metadata.get("embed_url"),
-        "created_at": now_iso(),
-    }
+    post_doc = create_post_document(current_user.id, metadata, payload.caption)
     await db.posts.insert_one(post_doc.copy())
     enriched = await build_post_responses([post_doc], current_user.id)
     return enriched[0]
