@@ -1,0 +1,140 @@
+{
+  "identity": {
+    "name": "BumpIt",
+    "metaphor": "The Digital Underground Club",
+    "emotion": "Electric, Immersive, Night-Mode Only, Sonic",
+    "description": "A social music sharing app where tracks are currency and 'Bumping' is the ultimate validation. The vibe is 3AM at a warehouse party—dark, loud, and full of neon energy."
+  },
+  "typography": {
+    "primary": {
+      "name": "Syne",
+      "usage": "Headings, Hero Text, Brand Moments",
+      "weights": ["700", "800"],
+      "import_url": "https://fonts.googleapis.com/css2?family=Syne:wght@400..800&display=swap",
+      "css_variable": "--font-syne"
+    },
+    "secondary": {
+      "name": "Manrope",
+      "usage": "Body, UI Controls, Metadata",
+      "weights": ["400", "500", "600"],
+      "import_url": "https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&display=swap",
+      "css_variable": "--font-manrope"
+    }
+  },
+  "colors": {
+    "palette": {
+      "background": {
+        "default": "#020202",
+        "paper": "#09090b",
+        "subtle": "#18181b"
+      },
+      "brand": {
+        "primary": "#7c3aed",
+        "primary_foreground": "#ffffff",
+        "secondary": "#db2777",
+        "accent": "#ccf381"
+      },
+      "functional": {
+        "success": "#10b981",
+        "warning": "#f59e0b",
+        "error": "#ef4444",
+        "info": "#3b82f6"
+      },
+      "text": {
+        "primary": "#fafafa",
+        "secondary": "#a1a1aa",
+        "muted": "#525252"
+      }
+    },
+    "gradients": {
+      "brand_glow": "linear-gradient(135deg, #7c3aed 0%, #db2777 100%)",
+      "dark_fade": "linear-gradient(to bottom, rgba(0,0,0,0) 0%, #020202 100%)"
+    }
+  },
+  "layout": {
+    "grid": "Mobile-first, single column feed. Desktop: 12-col bento grid.",
+    "spacing": {
+      "container_padding": "p-4 md:p-6",
+      "section_gap": "gap-8",
+      "component_gap": "gap-4"
+    },
+    "containers": {
+      "feed_width": "max-w-md mx-auto",
+      "card_radius": "rounded-2xl"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "rounded-full bg-primary text-primary-foreground hover:shadow-[0_0_20px_rgba(124,58,237,0.5)] transition-all duration-300 font-bold tracking-wide",
+      "secondary": "rounded-full border border-white/10 bg-white/5 hover:bg-white/10 text-white backdrop-blur-sm",
+      "ghost": "rounded-full hover:bg-white/5 text-muted-foreground hover:text-white"
+    },
+    "cards": {
+      "style": "bg-[#09090b]/80 backdrop-blur-xl border border-white/5 shadow-2xl",
+      "hover": "hover:border-white/10 hover:shadow-[0_0_30px_rgba(0,0,0,0.5)] transition-all duration-300"
+    },
+    "inputs": {
+      "style": "bg-white/5 border-white/10 focus:border-primary/50 focus:ring-1 focus:ring-primary/50 placeholder:text-muted-foreground rounded-xl h-12"
+    },
+    "navigation": {
+      "bottom_bar": "fixed bottom-6 left-1/2 -translate-x-1/2 w-[90%] max-w-sm bg-black/60 backdrop-blur-2xl border border-white/10 rounded-full shadow-2xl flex justify-around items-center h-16 z-50 px-2"
+    }
+  },
+  "visual_enhancers": {
+    "glassmorphism": "backdrop-blur-xl bg-black/40 border border-white/10",
+    "noise_texture": "fixed inset-0 pointer-events-none z-0 opacity-[0.03] mix-blend-overlay url('https://grainy-gradients.vercel.app/noise.svg')",
+    "neon_glow": "box-shadow: 0 0 10px theme('colors.primary.DEFAULT'), 0 0 20px theme('colors.primary.DEFAULT')",
+    "bumping_interaction": "scale-125 transition-transform duration-100 ease-out"
+  },
+  "media": {
+    "image_style": "rounded-xl object-cover grayscale-[20%] hover:grayscale-0 transition-all duration-500",
+    "avatar_style": "rounded-full border-2 border-black ring-2 ring-white/10",
+    "aspect_ratios": {
+      "album_art": "aspect-square",
+      "post_media": "aspect-[4/5]",
+      "story": "aspect-[9/16]"
+    }
+  },
+  "assets": {
+    "hero_bg": "https://images.pexels.com/photos/34472352/pexels-photo-34472352.jpeg",
+    "auth_bg": "https://images.pexels.com/photos/5192316/pexels-photo-5192316.jpeg",
+    "placeholders": {
+      "album_art_1": "https://images.pexels.com/photos/28248771/pexels-photo-28248771.png",
+      "album_art_2": "https://images.unsplash.com/photo-1571766752116-63b1e6514b53",
+      "user_avatar_1": "https://images.pexels.com/photos/30730351/pexels-photo-30730351.jpeg"
+    },
+    "icons": "lucide-react"
+  },
+  "animation_guidelines": {
+    "micro_interactions": "All playable elements must scale slightly on press (scale-95). Like buttons must have a 'pop' effect.",
+    "page_transitions": "Fade in with slight upward slide (y-4 to y-0).",
+    "music_playing": "When music plays, show a subtle equalizer animation or pulsing glow around the album art."
+  },
+  "accessibility": {
+    "contrast": "Ensure text-gray-400 is not used on very dark backgrounds for essential text. Use text-gray-200 minimum.",
+    "touch_targets": "Minimum 44px for all mobile interactive elements.",
+    "reduced_motion": "Disable 'Bumping' scaling effects if prefers-reduced-motion is true."
+  },
+  "instructions_to_main_agent": [
+    "Install 'lucide-react' for icons.",
+    "Install 'framer-motion' for the 'Bump' animation and page transitions.",
+    "Install 'clsx' and 'tailwind-merge' for utility handling.",
+    "Use the provided Google Fonts URLs in the main index.css file.",
+    "Implement the 'noise_texture' as a global fixed overlay in App.js/Layout to give the whole app a film/club grain.",
+    "The 'Bump' button is the core interaction. Make it prominent on every post card.",
+    "Music player should be a persistent mini-player at the bottom (above nav) or inline in cards.",
+    "Authentication pages should use the 'auth_bg' image with a heavy dark overlay (bg-black/70) to ensure text readability.",
+    "Do NOT use gradients for backgrounds. Use solid deep blacks (#020202) to save battery (OLED friendly) and look premium.",
+    "Use 'sonner' for toast notifications (e.g., 'Track Bumped!')."
+  ],
+  "UNIVERSAL_GUIDELINES": [
+    "Dark colors look good when used independently without gradients. DO NOT use dark colors as gradients.",
+    "Don't make generic centered layouts. Use asymmetry.",
+    "Create depth through layered design elements with z-index hierarchy.",
+    "Use glass-morphism effects with backdrop filters (12-24px blur).",
+    "You MUST NOT apply universal transition. Eg: transition: all.",
+    "You MUST NOT center align the app container.",
+    "Always use modern button styles like pill-shaped.",
+    "NEVER use AI assistant Emoji characters."
+  ]
+}
