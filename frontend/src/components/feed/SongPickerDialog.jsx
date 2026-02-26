@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { apiClient } from "@/lib/api";
 import { toast } from "@/components/ui/sonner";
 
+const MUSICKIT_SCRIPT_TIMEOUT_MS = 12000;
+
 const loadMusicKitScript = () =>
   new Promise((resolve, reject) => {
     if (window.MusicKit) {
@@ -14,10 +16,20 @@ const loadMusicKitScript = () =>
     }
 
     const script = document.createElement("script");
+    const timeoutId = window.setTimeout(() => {
+      reject(new Error("Apple Music SDK timed out while loading"));
+    }, MUSICKIT_SCRIPT_TIMEOUT_MS);
+
     script.src = "https://js-cdn.music.apple.com/musickit/v3/musickit.js";
     script.async = true;
-    script.onload = () => resolve(window.MusicKit);
-    script.onerror = () => reject(new Error("Could not load Apple Music SDK"));
+    script.onload = () => {
+      window.clearTimeout(timeoutId);
+      resolve(window.MusicKit);
+    };
+    script.onerror = () => {
+      window.clearTimeout(timeoutId);
+      reject(new Error("Could not load Apple Music SDK"));
+    };
     document.body.appendChild(script);
   });
 
@@ -48,9 +60,11 @@ export const SongPickerDialog = ({ open, onOpenChange, onSongPicked }) => {
   const [appleQuery, setAppleQuery] = useState("");
   const [appleLoading, setAppleLoading] = useState(false);
   const [appleResults, setAppleResults] = useState([]);
+  const [appleError, setAppleError] = useState("");
 
   const connectAppleMusic = async () => {
     setAppleLoading(true);
+    setAppleError("");
     try {
       const { data: config } = await apiClient.get("/integrations/apple/config");
       if (!config.configured) {
@@ -64,7 +78,9 @@ export const SongPickerDialog = ({ open, onOpenChange, onSongPicked }) => {
       setAppleConnected(true);
       toast.success("Apple Music connected.");
     } catch (error) {
-      toast.error(error?.response?.data?.detail || "Could not connect Apple Music.");
+      const detail = error?.response?.data?.detail || error?.message || "Could not connect Apple Music.";
+      setAppleError(detail);
+      toast.error(detail);
     } finally {
       setAppleLoading(false);
     }
@@ -81,13 +97,16 @@ export const SongPickerDialog = ({ open, onOpenChange, onSongPicked }) => {
     }
 
     setAppleLoading(true);
+    setAppleError("");
     try {
       const { data } = await apiClient.get("/integrations/apple/search", {
         params: { q: appleQuery.trim(), limit: 12 },
       });
       setAppleResults(data);
     } catch (error) {
-      toast.error(error?.response?.data?.detail || "Apple search failed.");
+      const detail = error?.response?.data?.detail || "Apple search failed.";
+      setAppleError(detail);
+      toast.error(detail);
     } finally {
       setAppleLoading(false);
     }
@@ -182,6 +201,15 @@ export const SongPickerDialog = ({ open, onOpenChange, onSongPicked }) => {
             </div>
 
             <div className="space-y-2" data-testid="song-picker-apple-results-list">
+              {appleError ? (
+                <p
+                  className="rounded-2xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200"
+                  data-testid="song-picker-apple-error-message"
+                >
+                  {appleError}
+                </p>
+              ) : null}
+
               {appleResults.length === 0 ? (
                 <p className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-zinc-300" data-testid="song-picker-apple-empty-state">
                   {appleConnected
