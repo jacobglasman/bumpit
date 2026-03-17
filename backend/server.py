@@ -1,9 +1,11 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
+import hashlib
 import logging
 import os
 from pathlib import Path
 import re
+import secrets
 import time
 from typing import Any, Dict, List, Optional
 import uuid
@@ -19,6 +21,7 @@ from pydantic import BaseModel, EmailStr, Field
 from pymongo import ASCENDING, DESCENDING
 from pymongo.errors import DuplicateKeyError
 import requests
+import resend
 from starlette.middleware.cors import CORSMiddleware
 
 
@@ -37,6 +40,11 @@ APPLE_TEAM_ID = os.environ.get("APPLE_TEAM_ID")
 APPLE_KEY_ID = os.environ.get("APPLE_KEY_ID")
 APPLE_PRIVATE_KEY = os.environ.get("APPLE_PRIVATE_KEY")
 APPLE_STOREFRONT = os.environ.get("APPLE_STOREFRONT")
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY")
+SENDER_EMAIL = os.environ.get("SENDER_EMAIL")
+RESET_PASSWORD_BASE_URL = os.environ.get("RESET_PASSWORD_BASE_URL")
+
+RESET_TOKEN_EXPIRY_MINUTES = 30
 
 apple_token_cache: Dict[str, Any] = {"token": None, "expires_at": 0}
 
@@ -106,6 +114,41 @@ def safe_avatar(username: str) -> str:
     return f"https://api.dicebear.com/9.x/shapes/svg?seed={username}"
 
 
+def hash_reset_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def resend_configured() -> bool:
+    return bool(RESEND_API_KEY and SENDER_EMAIL and RESET_PASSWORD_BASE_URL)
+
+
+async def send_password_reset_email(recipient_email: str, reset_link: str) -> None:
+    if not resend_configured():
+        raise HTTPException(status_code=503, detail="Password reset email service is not configured")
+
+    resend.api_key = RESEND_API_KEY
+    html = f"""
+    <div style=\"background:#020202;padding:24px;color:#fafafa;font-family:Arial,sans-serif;\">
+      <h2 style=\"margin:0 0 12px 0;\">Reset your BumpIt password</h2>
+      <p style=\"margin:0 0 16px 0;line-height:1.5;\">We received a request to reset your password. This link is valid for 30 minutes.</p>
+      <a href=\"{reset_link}\" style=\"display:inline-block;background:#7c3aed;color:#ffffff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:700;\">Reset password</a>
+      <p style=\"margin:16px 0 0 0;line-height:1.5;color:#a1a1aa;\">If you did not request this, you can safely ignore this email.</p>
+    </div>
+    """
+
+    params = {
+        "from": SENDER_EMAIL,
+        "to": [recipient_email],
+        "subject": "Reset your BumpIt password",
+        "html": html,
+    }
+    try:
+        await asyncio.to_thread(resend.Emails.send, params)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Failed to send password reset email")
+        raise HTTPException(status_code=502, detail="Failed to send password reset email") from exc
+
+
 def apple_configured() -> bool:
     return bool(APPLE_TEAM_ID and APPLE_KEY_ID and APPLE_PRIVATE_KEY and APPLE_STOREFRONT)
 
@@ -148,6 +191,19 @@ class RegisterInput(BaseModel):
 class LoginInput(BaseModel):
     email: EmailStr
     password: str = Field(min_length=6, max_length=128)
+
+
+class ForgotPasswordInput(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordInput(BaseModel):
+    token: str = Field(min_length=20, max_length=300)
+    new_password: str = Field(min_length=6, max_length=128)
+
+
+class MessageResponse(BaseModel):
+    message: str
 
 
 class SongPostCreate(BaseModel):
@@ -276,6 +332,8 @@ async def setup_indexes() -> None:
     await db.follows.create_index([("follower_id", ASCENDING), ("following_id", ASCENDING)], unique=True)
     await db.bumps.create_index([("user_id", ASCENDING), ("post_id", ASCENDING)], unique=True)
     await db.posts.create_index([("created_at", DESCENDING)])
+    await db.password_resets.create_index([("token_hash", ASCENDING)], unique=True)
+    await db.password_resets.create_index([("user_id", ASCENDING), ("created_at", DESCENDING)])
 
 
 @app.on_event("shutdown")
@@ -545,6 +603,73 @@ async def login(payload: LoginInput) -> AuthResponse:
 async def get_me(current_user: UserPublic = Depends(get_current_user)) -> CurrentUserResponse:
     stats = await get_user_stats(current_user.id)
     return CurrentUserResponse(user=current_user, stats=stats)
+
+
+@api_router.post("/auth/forgot-password", response_model=MessageResponse)
+async def forgot_password(payload: ForgotPasswordInput) -> MessageResponse:
+    email = normalize_email(payload.email)
+
+    if not resend_configured():
+        raise HTTPException(status_code=503, detail="Password reset email is not configured yet")
+
+    user_doc = await db.users.find_one({"email": email}, {"_id": 0, "id": 1, "email": 1})
+    if not user_doc:
+        return MessageResponse(message="If an account exists for this email, a reset link has been sent")
+
+    await db.password_resets.update_many(
+        {"user_id": user_doc["id"], "used_at": None},
+        {"$set": {"used_at": now_iso()}},
+    )
+
+    raw_token = secrets.token_urlsafe(48)
+    token_hash = hash_reset_token(raw_token)
+    expires_at = (datetime.now(timezone.utc) + timedelta(minutes=RESET_TOKEN_EXPIRY_MINUTES)).isoformat()
+
+    reset_doc = {
+        "id": str(uuid.uuid4()),
+        "user_id": user_doc["id"],
+        "token_hash": token_hash,
+        "created_at": now_iso(),
+        "expires_at": expires_at,
+        "used_at": None,
+    }
+    await db.password_resets.insert_one(reset_doc.copy())
+
+    reset_link = f"{RESET_PASSWORD_BASE_URL.rstrip('/')}/auth?mode=reset&token={raw_token}"
+    await send_password_reset_email(user_doc["email"], reset_link)
+
+    return MessageResponse(message="If an account exists for this email, a reset link has been sent")
+
+
+@api_router.post("/auth/reset-password", response_model=MessageResponse)
+async def reset_password(payload: ResetPasswordInput) -> MessageResponse:
+    token_hash = hash_reset_token(payload.token)
+    reset_doc = await db.password_resets.find_one({"token_hash": token_hash}, {"_id": 0})
+
+    if not reset_doc:
+        raise HTTPException(status_code=400, detail="Invalid reset token")
+
+    if reset_doc.get("used_at"):
+        raise HTTPException(status_code=400, detail="This reset link has already been used")
+
+    expires_at = datetime.fromisoformat(reset_doc["expires_at"])
+    if expires_at < datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail="Reset link has expired")
+
+    user_doc = await db.users.find_one({"id": reset_doc["user_id"]}, {"_id": 0, "id": 1})
+    if not user_doc:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    await db.users.update_one(
+        {"id": user_doc["id"]},
+        {"$set": {"password_hash": hash_password(payload.new_password)}},
+    )
+    await db.password_resets.update_one(
+        {"id": reset_doc["id"]},
+        {"$set": {"used_at": now_iso()}},
+    )
+
+    return MessageResponse(message="Password has been reset successfully")
 
 
 @api_router.get("/integrations/apple/config", response_model=AppleConfigResponse)

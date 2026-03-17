@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Music2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,9 +9,49 @@ import { toast } from "@/components/ui/sonner";
 const AUTH_BG = "https://images.pexels.com/photos/5192316/pexels-photo-5192316.jpeg";
 
 export const AuthPage = ({ onAuthSuccess }) => {
-  const [isLogin, setIsLogin] = useState(true);
-  const [formData, setFormData] = useState({ username: "", email: "", password: "" });
+  const [mode, setMode] = useState("login");
+  const [formData, setFormData] = useState({
+    username: "",
+    email: "",
+    password: "",
+    forgotEmail: "",
+    resetToken: "",
+    newPassword: "",
+    confirmNewPassword: "",
+  });
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const token = query.get("token") || "";
+    const queryMode = query.get("mode") || "";
+
+    if (queryMode === "reset" && token) {
+      setMode("reset");
+      setFormData((prev) => ({ ...prev, resetToken: token }));
+    }
+  }, []);
+
+  const modeText = useMemo(() => {
+    if (mode === "signup") {
+      return { title: "Create your BumpIt account", button: "Create account" };
+    }
+    if (mode === "forgot") {
+      return { title: "Forgot password", button: "Send reset link" };
+    }
+    if (mode === "reset") {
+      return { title: "Reset your password", button: "Save new password" };
+    }
+    return { title: "Welcome back", button: "Enter BumpIt" };
+  }, [mode]);
+
+  const setModeAndMaybeClearQuery = (nextMode) => {
+    setMode(nextMode);
+    if (nextMode !== "reset") {
+      window.history.replaceState({}, document.title, "/auth");
+      setFormData((prev) => ({ ...prev, resetToken: "" }));
+    }
+  };
 
   const handleChange = (key, value) => {
     setFormData((prev) => ({ ...prev, [key]: value }));
@@ -22,18 +62,44 @@ export const AuthPage = ({ onAuthSuccess }) => {
     setSubmitting(true);
 
     try {
-      const endpoint = isLogin ? "/auth/login" : "/auth/register";
-      const payload = isLogin
-        ? { email: formData.email, password: formData.password }
-        : {
-            username: formData.username,
-            email: formData.email,
-            password: formData.password,
-          };
+      if (mode === "forgot") {
+        const { data } = await apiClient.post("/auth/forgot-password", {
+          email: formData.forgotEmail,
+        });
+        toast.success(data.message || "Reset link sent if account exists.");
+        setModeAndMaybeClearQuery("login");
+        return;
+      }
+
+      if (mode === "reset") {
+        if (formData.newPassword !== formData.confirmNewPassword) {
+          toast.error("Passwords do not match.");
+          return;
+        }
+
+        const { data } = await apiClient.post("/auth/reset-password", {
+          token: formData.resetToken,
+          new_password: formData.newPassword,
+        });
+        toast.success(data.message || "Password reset complete.");
+        setFormData((prev) => ({ ...prev, newPassword: "", confirmNewPassword: "", resetToken: "" }));
+        setModeAndMaybeClearQuery("login");
+        return;
+      }
+
+      const endpoint = mode === "login" ? "/auth/login" : "/auth/register";
+      const payload =
+        mode === "login"
+          ? { email: formData.email, password: formData.password }
+          : {
+              username: formData.username,
+              email: formData.email,
+              password: formData.password,
+            };
 
       const { data } = await apiClient.post(endpoint, payload);
       onAuthSuccess(data);
-      toast.success(isLogin ? "Welcome back to BumpIt." : "Your profile is ready.");
+      toast.success(mode === "login" ? "Welcome back to BumpIt." : "Your profile is ready.");
     } catch (error) {
       const message = error?.response?.data?.detail || "Authentication failed. Please try again.";
       toast.error(message);
@@ -89,31 +155,53 @@ export const AuthPage = ({ onAuthSuccess }) => {
           className="club-surface panel-elevated rounded-3xl p-6 md:p-8 lg:col-span-5"
           data-testid="auth-page-form-panel"
         >
-          <div className="mb-6 flex rounded-full border border-white/10 bg-white/5 p-1" data-testid="auth-mode-toggle">
-            <button
-              type="button"
-              className={`min-h-11 flex-1 rounded-full px-4 text-sm font-semibold transition-colors ${
-                isLogin ? "bg-primary text-white" : "text-zinc-300 hover:text-white"
-              }`}
-              onClick={() => setIsLogin(true)}
-              data-testid="auth-login-toggle-button"
-            >
-              Login
-            </button>
-            <button
-              type="button"
-              className={`min-h-11 flex-1 rounded-full px-4 text-sm font-semibold transition-colors ${
-                !isLogin ? "bg-primary text-white" : "text-zinc-300 hover:text-white"
-              }`}
-              onClick={() => setIsLogin(false)}
-              data-testid="auth-signup-toggle-button"
-            >
-              Sign up
-            </button>
-          </div>
+          {(mode === "login" || mode === "signup") && (
+            <div className="mb-6 flex rounded-full border border-white/10 bg-white/5 p-1" data-testid="auth-mode-toggle">
+              <button
+                type="button"
+                className={`min-h-11 flex-1 rounded-full px-4 text-sm font-semibold transition-colors ${
+                  mode === "login" ? "bg-primary text-white" : "text-zinc-300 hover:text-white"
+                }`}
+                onClick={() => setModeAndMaybeClearQuery("login")}
+                data-testid="auth-login-toggle-button"
+              >
+                Login
+              </button>
+              <button
+                type="button"
+                className={`min-h-11 flex-1 rounded-full px-4 text-sm font-semibold transition-colors ${
+                  mode === "signup" ? "bg-primary text-white" : "text-zinc-300 hover:text-white"
+                }`}
+                onClick={() => setModeAndMaybeClearQuery("signup")}
+                data-testid="auth-signup-toggle-button"
+              >
+                Sign up
+              </button>
+            </div>
+          )}
+
+          {(mode === "forgot" || mode === "reset") && (
+            <div className="mb-6 flex items-center justify-between" data-testid="auth-reset-header-actions">
+              <p className="text-xs uppercase tracking-[0.2em] text-zinc-400" data-testid="auth-reset-header-label">
+                Account recovery
+              </p>
+              <button
+                type="button"
+                className="min-h-11 rounded-full border border-white/15 px-4 py-2 text-xs text-zinc-200 transition-colors hover:bg-white/10"
+                onClick={() => setModeAndMaybeClearQuery("login")}
+                data-testid="auth-back-to-login-button"
+              >
+                Back to login
+              </button>
+            </div>
+          )}
+
+          <h2 className="mb-4 text-lg font-semibold text-zinc-100" data-testid="auth-form-title">
+            {modeText.title}
+          </h2>
 
           <form className="space-y-4" onSubmit={handleSubmit} data-testid="auth-form">
-            {!isLogin && (
+            {mode === "signup" && (
               <div>
                 <label className="mb-2 block text-xs text-zinc-300" data-testid="auth-username-label">
                   Username
@@ -129,36 +217,121 @@ export const AuthPage = ({ onAuthSuccess }) => {
               </div>
             )}
 
-            <div>
-              <label className="mb-2 block text-xs text-zinc-300" data-testid="auth-email-label">
-                Email
-              </label>
-              <Input
-                type="email"
-                value={formData.email}
-                onChange={(event) => handleChange("email", event.target.value)}
-                placeholder="you@bumpit.com"
-                className="h-12 rounded-xl border-white/10 bg-white/5 text-white"
-                required
-                data-testid="auth-email-input"
-              />
-            </div>
+            {(mode === "login" || mode === "signup") && (
+              <div>
+                <label className="mb-2 block text-xs text-zinc-300" data-testid="auth-email-label">
+                  Email
+                </label>
+                <Input
+                  type="email"
+                  value={formData.email}
+                  onChange={(event) => handleChange("email", event.target.value)}
+                  placeholder="you@bumpit.com"
+                  className="h-12 rounded-xl border-white/10 bg-white/5 text-white"
+                  required
+                  data-testid="auth-email-input"
+                />
+              </div>
+            )}
 
-            <div>
-              <label className="mb-2 block text-xs text-zinc-300" data-testid="auth-password-label">
-                Password
-              </label>
-              <Input
-                type="password"
-                value={formData.password}
-                onChange={(event) => handleChange("password", event.target.value)}
-                placeholder="At least 6 characters"
-                className="h-12 rounded-xl border-white/10 bg-white/5 text-white"
-                required
-                minLength={6}
-                data-testid="auth-password-input"
-              />
-            </div>
+            {mode === "forgot" && (
+              <div>
+                <label className="mb-2 block text-xs text-zinc-300" data-testid="auth-forgot-email-label">
+                  Account email
+                </label>
+                <Input
+                  type="email"
+                  value={formData.forgotEmail}
+                  onChange={(event) => handleChange("forgotEmail", event.target.value)}
+                  placeholder="you@bumpit.com"
+                  className="h-12 rounded-xl border-white/10 bg-white/5 text-white"
+                  required
+                  data-testid="auth-forgot-email-input"
+                />
+                <p className="mt-2 text-xs text-zinc-400" data-testid="auth-forgot-help-text">
+                  We will email a secure reset link valid for 30 minutes.
+                </p>
+              </div>
+            )}
+
+            {mode === "reset" && (
+              <>
+                <div>
+                  <label className="mb-2 block text-xs text-zinc-300" data-testid="auth-reset-token-label">
+                    Reset token
+                  </label>
+                  <Input
+                    value={formData.resetToken}
+                    onChange={(event) => handleChange("resetToken", event.target.value)}
+                    placeholder="Paste your reset token"
+                    className="h-12 rounded-xl border-white/10 bg-white/5 text-white"
+                    required
+                    data-testid="auth-reset-token-input"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-xs text-zinc-300" data-testid="auth-new-password-label">
+                    New password
+                  </label>
+                  <Input
+                    type="password"
+                    value={formData.newPassword}
+                    onChange={(event) => handleChange("newPassword", event.target.value)}
+                    placeholder="At least 6 characters"
+                    className="h-12 rounded-xl border-white/10 bg-white/5 text-white"
+                    required
+                    minLength={6}
+                    data-testid="auth-new-password-input"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-xs text-zinc-300" data-testid="auth-confirm-new-password-label">
+                    Confirm new password
+                  </label>
+                  <Input
+                    type="password"
+                    value={formData.confirmNewPassword}
+                    onChange={(event) => handleChange("confirmNewPassword", event.target.value)}
+                    placeholder="Repeat new password"
+                    className="h-12 rounded-xl border-white/10 bg-white/5 text-white"
+                    required
+                    minLength={6}
+                    data-testid="auth-confirm-new-password-input"
+                  />
+                </div>
+              </>
+            )}
+
+            {(mode === "login" || mode === "signup") && (
+              <div>
+                <label className="mb-2 block text-xs text-zinc-300" data-testid="auth-password-label">
+                  Password
+                </label>
+                <Input
+                  type="password"
+                  value={formData.password}
+                  onChange={(event) => handleChange("password", event.target.value)}
+                  placeholder="At least 6 characters"
+                  className="h-12 rounded-xl border-white/10 bg-white/5 text-white"
+                  required
+                  minLength={6}
+                  data-testid="auth-password-input"
+                />
+              </div>
+            )}
+
+            {mode === "login" && (
+              <button
+                type="button"
+                className="min-h-11 text-xs text-zinc-300 underline underline-offset-4 transition-colors hover:text-white"
+                onClick={() => setModeAndMaybeClearQuery("forgot")}
+                data-testid="auth-forgot-password-button"
+              >
+                Forgot password?
+              </button>
+            )}
 
             <Button
               type="submit"
@@ -166,7 +339,7 @@ export const AuthPage = ({ onAuthSuccess }) => {
               className="h-12 w-full rounded-full bg-primary font-bold hover:bg-primary/90"
               data-testid="auth-submit-button"
             >
-              {submitting ? "Please wait..." : isLogin ? "Enter BumpIt" : "Create account"}
+              {submitting ? "Please wait..." : modeText.button}
             </Button>
           </form>
         </motion.div>
