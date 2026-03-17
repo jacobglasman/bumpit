@@ -72,3 +72,21 @@ build me a social media app called BumpIt where you can share songs with friends
 ## Credentials Pending (Required to unlock full picker)
 - Spotify: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, redirect URI setup
 - Apple MusicKit: `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`
+
+
+## Iteration Update — Forgot Password & Reset
+- Implemented backend password recovery APIs:
+  - `POST /api/auth/forgot-password`
+  - `POST /api/auth/reset-password`
+- Added secure reset token lifecycle:
+  - one-time token hashing (`sha256`), 30-minute expiry, and used-token invalidation
+- Added Resend email integration wiring with non-blocking send (`asyncio.to_thread`)
+- Added auth UI recovery flows:
+  - “Forgot password” form
+  - “Reset password” form with token auto-hydration from `?mode=reset&token=...`
+- Password reset minimum length enforced at 6 characters.
+
+## Config Needed to Activate Live Email Delivery
+- Set `RESEND_API_KEY` in `/app/backend/.env` (currently empty)
+- Keep sender as `SENDER_EMAIL=onboarding@resend.dev`
+- Reset links target `RESET_PASSWORD_BASE_URL=https://bumpitmusic.com`
