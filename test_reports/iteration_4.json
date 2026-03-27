@@ -1,0 +1,56 @@
+{
+  "summary": "Completed backend+frontend regression for Spotify direct posting integration on public preview URL. Core auth/feed/discover/profile flows are working, Spotify picker tab is active, callback route posts oauth result message, and /posts/from-picker remains functional. One critical backend mismatch found: Spotify auth URL uses wrong scope.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "/api/integrations/spotify/auth-url",
+        "issue": "Auth URL scope is 'user-read-email' instead of requested posting picker scope ('search select').",
+        "priority": "CRITICAL"
+      }
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Real Spotify OAuth completion in preview",
+        "issue": "May be blocked in preview when redirect URI points to custom domain (https://bumpitmusic.com/spotify-callback) instead of preview origin; simulated callback route/message works.",
+        "affected_selectors": [
+          "[data-testid=\"song-picker-spotify-connect-button\"]",
+          "[data-testid=\"spotify-callback-page-root\"]"
+        ]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_bumpit_api.py",
+    "/app/backend/tests/test_picker_integration.py",
+    "/app/backend/tests/test_spotify_integration.py",
+    "/app/test_reports/pytest/pytest_results_iteration_4.xml"
+  ],
+  "action_items": [
+    "Update backend Spotify scope generation to requested picker scope (search + select) and re-run OAuth URL tests.",
+    "Verify that deployed callback page on https://bumpitmusic.com/spotify-callback posts the expected oauth message payload to opener in production domain.",
+    "Re-run end-to-end real Spotify connect flow (popup authorize -> token exchange -> Spotify search) after scope fix."
+  ],
+  "critical_code_review_comments": [
+    "backend/server.py hardcodes SPOTIFY_SCOPE='user-read-email'; this conflicts with current product requirement and caused test failure.",
+    "Spotify callback uses postMessage target '*' which is permissive; prefer explicit trusted origin(s) for tighter OAuth security."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_spotify_integration.py",
+    "/app/test_reports/iteration_4.json"
+  ],
+  "success_rate": {
+    "backend": "94%",
+    "frontend": "95%"
+  },
+  "test_credentials": "Missing file: /app/memory/test_credentials.md. Used test users created via signup/register during execution.",
+  "seed_data_creation": "Created TEST_spotify_* API user and ui_spotify_* UI user; created one UI_TEST picker post for integration verification.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "All targeted flows passed except Spotify auth scope requirement. Callback route /spotify-callback exists and postMessage payload was validated in popup simulation. No regression seen in auth/feed/discover/profile for tested paths.",
+  "rca of the issue": "Root cause: backend constant SPOTIFY_SCOPE in /app/backend/server.py is set to 'user-read-email'. Reproduction: call GET /api/integrations/spotify/auth-url and parse scope query parameter; actual value is user-read-email, expected search select. Impact: OAuth consent lacks requested permissions, risking direct posting/search picker behavior mismatch. Mitigation: set scope to requested value (or env-driven configurable scope), then retest auth-url + real OAuth flow."
+}

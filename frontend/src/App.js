@@ -9,6 +9,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { FeedPage } from "@/pages/FeedPage";
 import { DiscoverPage } from "@/pages/DiscoverPage";
 import { ProfilePage } from "@/pages/ProfilePage";
+import { SpotifyCallbackPage } from "@/pages/SpotifyCallbackPage";
 import { MiniPlayer } from "@/components/player/MiniPlayer";
 
 const SESSION_KEY = "bumpit-session";
@@ -110,6 +111,8 @@ function App() {
           <div className="noise-layer" aria-hidden="true" />
 
           <Routes>
+            <Route path="/spotify-callback" element={<SpotifyCallbackPage />} />
+
             <Route
               path="/auth"
               element={

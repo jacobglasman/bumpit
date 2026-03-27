@@ -9,10 +9,10 @@ import secrets
 import time
 from typing import Any, Dict, List, Optional
 import uuid
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, status
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -45,6 +45,11 @@ SENDER_EMAIL = os.environ.get("SENDER_EMAIL")
 RESET_PASSWORD_BASE_URL = os.environ.get("RESET_PASSWORD_BASE_URL")
 
 RESET_TOKEN_EXPIRY_MINUTES = 30
+
+SPOTIFY_CLIENT_ID = os.environ.get("SPOTIFY_CLIENT_ID")
+SPOTIFY_CLIENT_SECRET = os.environ.get("SPOTIFY_CLIENT_SECRET")
+SPOTIFY_REDIRECT_URI = os.environ.get("SPOTIFY_REDIRECT_URI")
+SPOTIFY_SCOPE = "user-read-email"
 
 apple_token_cache: Dict[str, Any] = {"token": None, "expires_at": 0}
 
@@ -153,10 +158,64 @@ def apple_configured() -> bool:
     return bool(APPLE_TEAM_ID and APPLE_KEY_ID and APPLE_PRIVATE_KEY and APPLE_STOREFRONT)
 
 
+def spotify_configured() -> bool:
+    return bool(SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET and SPOTIFY_REDIRECT_URI)
+
+
 def get_apple_private_key() -> str:
     if not APPLE_PRIVATE_KEY:
         raise HTTPException(status_code=400, detail="Apple Music is not configured")
     return APPLE_PRIVATE_KEY.replace("\\n", "\n")
+
+
+def build_spotify_auth_url(state: str) -> str:
+    if not spotify_configured():
+        raise HTTPException(status_code=400, detail="Spotify integration is not configured yet")
+
+    query = urlencode(
+        {
+            "response_type": "code",
+            "client_id": SPOTIFY_CLIENT_ID,
+            "scope": SPOTIFY_SCOPE,
+            "redirect_uri": SPOTIFY_REDIRECT_URI,
+            "state": state,
+            "show_dialog": "true",
+        }
+    )
+    return f"https://accounts.spotify.com/authorize?{query}"
+
+
+async def spotify_token_request(payload: Dict[str, str]) -> Dict[str, Any]:
+    if not spotify_configured():
+        raise HTTPException(status_code=400, detail="Spotify integration is not configured yet")
+
+    try:
+        response = await asyncio.to_thread(
+            requests.post,
+            "https://accounts.spotify.com/api/token",
+            data=payload,
+            auth=(SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET),
+            timeout=10,
+        )
+    except requests.RequestException as exc:
+        raise HTTPException(status_code=502, detail="Spotify token request failed") from exc
+
+    if not response.ok:
+        detail = "Spotify token request failed"
+        try:
+            detail = response.json().get("error_description") or response.json().get("error") or detail
+        except ValueError:
+            if response.text:
+                detail = response.text[:300]
+        raise HTTPException(status_code=response.status_code, detail=detail)
+
+    token_payload = response.json()
+    return {
+        "access_token": token_payload.get("access_token"),
+        "refresh_token": token_payload.get("refresh_token"),
+        "expires_in": token_payload.get("expires_in", 3600),
+        "token_type": token_payload.get("token_type", "Bearer"),
+    }
 
 
 def get_apple_developer_token() -> str:
@@ -245,6 +304,32 @@ class AppleSearchTrack(BaseModel):
     artwork_url: Optional[str] = None
     preview_url: Optional[str] = None
     embed_url: Optional[str] = None
+
+
+class SpotifyConfigResponse(BaseModel):
+    configured: bool
+    client_id: Optional[str] = None
+    redirect_uri: Optional[str] = None
+
+
+class SpotifyAuthUrlResponse(BaseModel):
+    auth_url: str
+    state: str
+
+
+class SpotifyTokenInput(BaseModel):
+    code: str = Field(min_length=5, max_length=800)
+
+
+class SpotifyRefreshInput(BaseModel):
+    refresh_token: str = Field(min_length=5, max_length=1000)
+
+
+class SpotifyTokenResponse(BaseModel):
+    access_token: str
+    refresh_token: Optional[str] = None
+    expires_in: int
+    token_type: str
 
 
 class AuthorSummary(BaseModel):
@@ -754,6 +839,129 @@ async def apple_search_tracks(
                 artwork_url=artwork_url,
                 preview_url=preview_url,
                 embed_url=apple_embed_url(song_url),
+            )
+        )
+
+    return results
+
+
+@api_router.get("/integrations/spotify/config", response_model=SpotifyConfigResponse)
+async def get_spotify_config(current_user: UserPublic = Depends(get_current_user)) -> SpotifyConfigResponse:
+    _ = current_user
+    return SpotifyConfigResponse(
+        configured=spotify_configured(),
+        client_id=SPOTIFY_CLIENT_ID if spotify_configured() else None,
+        redirect_uri=SPOTIFY_REDIRECT_URI if spotify_configured() else None,
+    )
+
+
+@api_router.get("/integrations/spotify/auth-url", response_model=SpotifyAuthUrlResponse)
+async def spotify_auth_url(
+    state: Optional[str] = None,
+    current_user: UserPublic = Depends(get_current_user),
+) -> SpotifyAuthUrlResponse:
+    _ = current_user
+    final_state = (state or secrets.token_urlsafe(24)).strip()
+    return SpotifyAuthUrlResponse(auth_url=build_spotify_auth_url(final_state), state=final_state)
+
+
+@api_router.post("/integrations/spotify/token", response_model=SpotifyTokenResponse)
+async def spotify_exchange_token(
+    payload: SpotifyTokenInput,
+    current_user: UserPublic = Depends(get_current_user),
+) -> SpotifyTokenResponse:
+    _ = current_user
+    token = await spotify_token_request(
+        {
+            "grant_type": "authorization_code",
+            "code": payload.code,
+            "redirect_uri": SPOTIFY_REDIRECT_URI,
+        }
+    )
+    return SpotifyTokenResponse(**token)
+
+
+@api_router.post("/integrations/spotify/refresh", response_model=SpotifyTokenResponse)
+async def spotify_refresh_token(
+    payload: SpotifyRefreshInput,
+    current_user: UserPublic = Depends(get_current_user),
+) -> SpotifyTokenResponse:
+    _ = current_user
+    token = await spotify_token_request(
+        {
+            "grant_type": "refresh_token",
+            "refresh_token": payload.refresh_token,
+        }
+    )
+    if not token.get("refresh_token"):
+        token["refresh_token"] = payload.refresh_token
+    return SpotifyTokenResponse(**token)
+
+
+@api_router.get("/integrations/spotify/search", response_model=List[AppleSearchTrack])
+async def spotify_search_tracks(
+    q: str,
+    limit: int = 12,
+    spotify_access_token: str = Header(default="", alias="X-Spotify-Access-Token"),
+    current_user: UserPublic = Depends(get_current_user),
+) -> List[AppleSearchTrack]:
+    _ = current_user
+    query = q.strip()
+    if not query:
+        return []
+
+    if not spotify_access_token.strip():
+        raise HTTPException(status_code=400, detail="Spotify access token is missing")
+
+    safe_limit = max(1, min(limit, 25))
+    try:
+        response = await asyncio.to_thread(
+            requests.get,
+            "https://api.spotify.com/v1/search",
+            params={"q": query, "type": "track", "limit": safe_limit},
+            headers={"Authorization": f"Bearer {spotify_access_token}"},
+            timeout=10,
+        )
+    except requests.RequestException as exc:
+        raise HTTPException(status_code=502, detail="Spotify search failed") from exc
+
+    if response.status_code == 401:
+        raise HTTPException(status_code=401, detail="Spotify session expired")
+    if not response.ok:
+        detail = "Spotify search failed"
+        try:
+            detail = response.json().get("error", {}).get("message") or detail
+        except ValueError:
+            if response.text:
+                detail = response.text[:300]
+        raise HTTPException(status_code=response.status_code, detail=detail)
+
+    payload = response.json()
+    raw_tracks = payload.get("tracks", {}).get("items", [])
+    results: List[AppleSearchTrack] = []
+    for item in raw_tracks:
+        track_id = item.get("id")
+        if not track_id:
+            continue
+
+        artists = item.get("artists", [])
+        artist_name = ", ".join(artist.get("name", "") for artist in artists if artist.get("name")) or "Unknown Artist"
+        images = item.get("album", {}).get("images", [])
+        artwork_url = images[0].get("url") if images else None
+        song_url = item.get("external_urls", {}).get("spotify") or f"https://open.spotify.com/track/{track_id}"
+
+        results.append(
+            AppleSearchTrack(
+                id=track_id,
+                platform="spotify",
+                track_id=track_id,
+                song_url=song_url,
+                track_title=item.get("name", "Spotify Track"),
+                artist_name=artist_name,
+                album_name=item.get("album", {}).get("name"),
+                artwork_url=artwork_url,
+                preview_url=item.get("preview_url"),
+                embed_url=f"https://open.spotify.com/embed/track/{track_id}?utm_source=generator&theme=0&locale=en-US",
             )
         )
 
