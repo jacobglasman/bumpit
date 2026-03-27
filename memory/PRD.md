@@ -90,3 +90,18 @@ build me a social media app called BumpIt where you can share songs with friends
 - Set `RESEND_API_KEY` in `/app/backend/.env` (currently empty)
 - Keep sender as `SENDER_EMAIL=onboarding@resend.dev`
 - Reset links target `RESET_PASSWORD_BASE_URL=https://bumpitmusic.com`
+
+
+## Iteration Update — Spotify Direct Posting
+- Enabled Spotify picker integration in app (popup OAuth connect + song search + selection UI).
+- Added backend Spotify integration APIs:
+  - `GET /api/integrations/spotify/config`
+  - `GET /api/integrations/spotify/auth-url`
+  - `POST /api/integrations/spotify/token`
+  - `POST /api/integrations/spotify/refresh`
+  - `GET /api/integrations/spotify/search`
+- Added frontend callback route `/spotify-callback` for popup OAuth handoff back to opener.
+- Removed unnecessary Spotify email-read scope for search/select flow; auth URL now uses minimal scope for posting picker behavior.
+
+## Deployment Note
+- Current Spotify redirect URI is set to `https://bumpitmusic.com/spotify-callback`, so full OAuth completion should be tested on the custom domain.

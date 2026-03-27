@@ -49,7 +49,7 @@ RESET_TOKEN_EXPIRY_MINUTES = 30
 SPOTIFY_CLIENT_ID = os.environ.get("SPOTIFY_CLIENT_ID")
 SPOTIFY_CLIENT_SECRET = os.environ.get("SPOTIFY_CLIENT_SECRET")
 SPOTIFY_REDIRECT_URI = os.environ.get("SPOTIFY_REDIRECT_URI")
-SPOTIFY_SCOPE = "user-read-email"
+SPOTIFY_SCOPE = os.environ.get("SPOTIFY_SCOPE", "")
 
 apple_token_cache: Dict[str, Any] = {"token": None, "expires_at": 0}
 
@@ -172,16 +172,17 @@ def build_spotify_auth_url(state: str) -> str:
     if not spotify_configured():
         raise HTTPException(status_code=400, detail="Spotify integration is not configured yet")
 
-    query = urlencode(
-        {
-            "response_type": "code",
-            "client_id": SPOTIFY_CLIENT_ID,
-            "scope": SPOTIFY_SCOPE,
-            "redirect_uri": SPOTIFY_REDIRECT_URI,
-            "state": state,
-            "show_dialog": "true",
-        }
-    )
+    params = {
+        "response_type": "code",
+        "client_id": SPOTIFY_CLIENT_ID,
+        "redirect_uri": SPOTIFY_REDIRECT_URI,
+        "state": state,
+        "show_dialog": "true",
+    }
+    if SPOTIFY_SCOPE.strip():
+        params["scope"] = SPOTIFY_SCOPE.strip()
+
+    query = urlencode(params)
     return f"https://accounts.spotify.com/authorize?{query}"
 
 
