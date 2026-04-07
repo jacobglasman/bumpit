@@ -9,6 +9,7 @@ export const CreatePostForm = ({ onCreatePost, isSubmitting }) => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [selectedSong, setSelectedSong] = useState(null);
   const [caption, setCaption] = useState("");
+  const postDisabled = isSubmitting || !selectedSong;
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -105,8 +106,12 @@ export const CreatePostForm = ({ onCreatePost, isSubmitting }) => {
 
         <Button
           type="submit"
-          disabled={isSubmitting || !selectedSong}
-          className="min-h-11 w-full rounded-full bg-primary font-semibold hover:bg-primary/90"
+          disabled={postDisabled}
+          className={`min-h-11 w-full rounded-full font-semibold ${
+            postDisabled
+              ? "bg-zinc-700 text-zinc-400 opacity-70 hover:bg-zinc-700"
+              : "bg-primary text-white hover:bg-primary/90"
+          }`}
           data-testid="create-post-submit-button"
         >
           {isSubmitting ? "Posting track..." : "Post to feed"}
