@@ -105,3 +105,18 @@ build me a social media app called BumpIt where you can share songs with friends
 
 ## Deployment Note
 - Current Spotify redirect URI is set to `https://bumpitmusic.com/spotify-callback`, so full OAuth completion should be tested on the custom domain.
+
+
+## Iteration Update — Code Quality Refactor
+- Refactored large frontend modules:
+  - `SongPickerDialog` split into focused panels + `useSpotifyPicker` hook (line count reduced substantially).
+  - `AuthPage` split with `AuthIntroPanel` and `AuthModeHeader` components.
+- Improved hook dependency safety by replacing risky patterns (`useCallback`/`useEffect` cleanup in App, Feed, Discover, Profile, SongPicker).
+- Reduced client-side token exposure surface by migrating auth/session persistence from `localStorage` to `sessionStorage`.
+- Removed empty catch swallow in MusicKit bootstrap (now logs warning).
+- Added motion config constants to reduce inline object re-creation across key components.
+- Backend maintainability improvements:
+  - Extracted Spotify response helpers (`spotify_error_detail`, `spotify_item_to_track`) to reduce endpoint complexity.
+- Test quality updates:
+  - Updated brittle literal comparisons and added `/app/memory/test_credentials.md` for stable QA context.
+- Replaced external noise asset URL with local CSS-generated texture to remove runtime 403 console error.
