@@ -6,9 +6,43 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
 export const PostCard = ({ post, onBump, onPlayPreview }) => {
+  const formatRelativeCreatedAt = (isoDate) => {
+    const createdAt = new Date(isoDate);
+    if (Number.isNaN(createdAt.getTime())) return "";
+
+    const now = new Date();
+    const diffMs = now.getTime() - createdAt.getTime();
+    const diffMinutes = Math.floor(diffMs / 60000);
+
+    if (diffMinutes < 1) return "Just now";
+    if (diffMinutes < 60) {
+      return `${diffMinutes} minute${diffMinutes === 1 ? "" : "s"} ago`;
+    }
+
+    const createdDateOnly = new Date(createdAt.getFullYear(), createdAt.getMonth(), createdAt.getDate());
+    const todayDateOnly = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffDays = Math.floor((todayDateOnly.getTime() - createdDateOnly.getTime()) / 86400000);
+
+    const shortTime = createdAt.toLocaleTimeString([], {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+
+    if (diffDays === 0) {
+      return `Today at ${shortTime}`;
+    }
+
+    if (diffDays <= 6) {
+      const weekday = createdAt.toLocaleDateString([], { weekday: "short" });
+      return `${weekday} at ${shortTime}`;
+    }
+
+    return createdAt.toLocaleDateString([], { month: "short", day: "numeric" });
+  };
+
   const reducedMotion = useReducedMotion();
   const canPlay = Boolean(post.preview_url || post.embed_url);
-  const createdAtLabel = new Date(post.created_at).toLocaleString();
+  const createdAtLabel = formatRelativeCreatedAt(post.created_at);
   const avatarFallback = post.author?.username?.slice(0, 2).toUpperCase() || "BI";
   const friendBumpers = post.friend_bumpers || [];
 
