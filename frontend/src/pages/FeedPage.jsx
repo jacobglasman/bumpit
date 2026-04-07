@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { Plus } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { apiClient } from "@/lib/api";
 import { CreatePostForm } from "@/components/feed/CreatePostForm";
 import { PostCard } from "@/components/feed/PostCard";
@@ -9,6 +18,7 @@ export const FeedPage = ({ user, onPlayPreview }) => {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [creatingPost, setCreatingPost] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(false);
 
   const fetchFeed = useCallback(async () => {
     setLoading(true);
@@ -43,6 +53,7 @@ export const FeedPage = ({ user, onPlayPreview }) => {
       });
       setPosts((prev) => [data, ...prev]);
       toast.success("Track posted to your feed.");
+      setComposerOpen(false);
       return true;
     } catch (error) {
       toast.error(error?.response?.data?.detail || "Could not publish this track.");
@@ -88,8 +99,6 @@ export const FeedPage = ({ user, onPlayPreview }) => {
         </p>
       </motion.header>
 
-      <CreatePostForm onCreatePost={handleCreatePost} isSubmitting={creatingPost} />
-
       <section className="space-y-4" data-testid="feed-posts-list-section">
         {loading ? (
           <p className="text-sm text-zinc-300" data-testid="feed-loading-state">
@@ -112,6 +121,33 @@ export const FeedPage = ({ user, onPlayPreview }) => {
           />
         ))}
       </section>
+
+      <Button
+        type="button"
+        onClick={() => setComposerOpen(true)}
+        className="fixed bottom-28 right-5 z-40 h-14 w-14 rounded-full bg-primary text-white shadow-2xl hover:bg-primary/90 md:bottom-24 md:right-10"
+        data-testid="feed-open-composer-fab"
+      >
+        <span className="sr-only">Open composer</span>
+        <Plus className="h-6 w-6" />
+      </Button>
+
+      <Dialog open={composerOpen} onOpenChange={setComposerOpen}>
+        <DialogContent
+          className="max-h-[88vh] max-w-3xl overflow-y-auto rounded-3xl border-white/10 bg-[#09090b] text-white"
+          data-testid="feed-composer-dialog"
+        >
+          <DialogHeader>
+            <DialogTitle className="font-display text-2xl" data-testid="feed-composer-dialog-title">
+              Create a new post
+            </DialogTitle>
+            <DialogDescription className="text-zinc-300" data-testid="feed-composer-dialog-description">
+              Pick a track, add your caption, and post it to your feed.
+            </DialogDescription>
+          </DialogHeader>
+          <CreatePostForm onCreatePost={handleCreatePost} isSubmitting={creatingPost} />
+        </DialogContent>
+      </Dialog>
     </section>
   );
 };
