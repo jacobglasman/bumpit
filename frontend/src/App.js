@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import "@/App.css";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
@@ -15,7 +15,7 @@ import { MiniPlayer } from "@/components/player/MiniPlayer";
 const SESSION_KEY = "bumpit-session";
 
 const readSession = () => {
-  const raw = localStorage.getItem(SESSION_KEY);
+  const raw = sessionStorage.getItem(SESSION_KEY);
   if (!raw) return { token: "", user: null };
   try {
     return JSON.parse(raw);
@@ -25,11 +25,11 @@ const readSession = () => {
 };
 
 const saveSession = (session) => {
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
 };
 
 const clearSession = () => {
-  localStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem(SESSION_KEY);
 };
 
 const ProtectedRoute = ({ token, children }) => {
@@ -48,32 +48,32 @@ function App() {
     document.documentElement.classList.add("dark");
   }, []);
 
-  useEffect(() => {
-    const validateSession = async () => {
-      if (!session.token) {
-        setAuthToken("");
-        setAuthLoading(false);
-        return;
-      }
+  const validateSession = useCallback(async () => {
+    if (!session.token) {
+      setAuthToken("");
+      setAuthLoading(false);
+      return;
+    }
 
-      try {
-        setAuthToken(session.token);
-        const { data } = await apiClient.get("/auth/me");
-        const nextSession = { token: session.token, user: data.user };
-        setSession(nextSession);
-        saveSession(nextSession);
-      } catch {
-        setSession({ token: "", user: null });
-        clearSession();
-        setAuthToken("");
-        toast.error("Your session expired. Please log in again.");
-      } finally {
-        setAuthLoading(false);
-      }
-    };
-
-    validateSession();
+    try {
+      setAuthToken(session.token);
+      const { data } = await apiClient.get("/auth/me");
+      const nextSession = { token: session.token, user: data.user };
+      setSession(nextSession);
+      saveSession(nextSession);
+    } catch {
+      setSession({ token: "", user: null });
+      clearSession();
+      setAuthToken("");
+      toast.error("Your session expired. Please log in again.");
+    } finally {
+      setAuthLoading(false);
+    }
   }, [session.token]);
+
+  useEffect(() => {
+    validateSession();
+  }, [validateSession]);
 
   const handleAuthSuccess = ({ token, user }) => {
     const nextSession = { token, user };

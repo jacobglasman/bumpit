@@ -45,7 +45,7 @@ class TestSpotifyIntegration:
         )
         assert response.status_code == 200
         data = response.json()
-        assert data["configured"] is True
+        assert bool(data["configured"])
         assert data["client_id"]
         assert data["redirect_uri"] == "https://bumpitmusic.com/spotify-callback"
 
@@ -68,7 +68,7 @@ class TestSpotifyIntegration:
         assert query.get("response_type", [""])[0] == "code"
         assert query.get("state", [""])[0] == expected_state
         assert query.get("redirect_uri", [""])[0] == "https://bumpitmusic.com/spotify-callback"
-        assert query.get("scope", [""])[0] == "search select"
+        assert query.get("scope", [""])[0] == "user-read-currently-playing"
 
     def test_spotify_token_exchange_rejects_fake_code_gracefully(self, api_client, auth_user):
         response = api_client.post(

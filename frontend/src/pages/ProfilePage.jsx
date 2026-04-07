@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowBigUp, ExternalLink, Play } from "lucide-react";
 import { useParams } from "react-router-dom";
@@ -6,6 +6,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
 import { apiClient } from "@/lib/api";
+
+const PROFILE_HEADER_MOTION = {
+  initial: { opacity: 0, y: 14 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.35 },
+};
 
 export const ProfilePage = ({ currentUser, onPlayPreview }) => {
   const { userId } = useParams();
@@ -15,21 +21,20 @@ export const ProfilePage = ({ currentUser, onPlayPreview }) => {
 
   const targetUserId = userId || currentUser?.id || "me";
 
-  const fetchProfile = useCallback(async () => {
-    setLoading(true);
-    try {
-      const { data } = await apiClient.get(`/profile/${targetUserId}`);
-      setProfile(data);
-    } catch (error) {
-      toast.error(error?.response?.data?.detail || "Could not load profile.");
-    } finally {
-      setLoading(false);
-    }
-  }, [targetUserId]);
-
   useEffect(() => {
+    const fetchProfile = async () => {
+      setLoading(true);
+      try {
+        const { data } = await apiClient.get(`/profile/${targetUserId}`);
+        setProfile(data);
+      } catch (error) {
+        toast.error(error?.response?.data?.detail || "Could not load profile.");
+      } finally {
+        setLoading(false);
+      }
+    };
     fetchProfile();
-  }, [fetchProfile]);
+  }, [targetUserId]);
 
   const handleFollowToggle = async () => {
     if (!profile || profile.user.id === currentUser?.id) return;
@@ -128,9 +133,7 @@ export const ProfilePage = ({ currentUser, onPlayPreview }) => {
   return (
     <section className="space-y-6" data-testid="profile-page-root">
       <motion.div
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35 }}
+        {...PROFILE_HEADER_MOTION}
         className="club-surface panel-elevated rounded-3xl p-6"
         data-testid="profile-header-card"
       >

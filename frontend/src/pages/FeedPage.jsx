@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Plus } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -15,27 +15,32 @@ import { apiClient } from "@/lib/api";
 import { CreatePostForm } from "@/components/feed/CreatePostForm";
 import { PostCard } from "@/components/feed/PostCard";
 
+const FEED_HEADER_MOTION = {
+  initial: { opacity: 0, y: 14 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.3 },
+};
+
 export const FeedPage = ({ user, onPlayPreview }) => {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [creatingPost, setCreatingPost] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
 
-  const fetchFeed = useCallback(async () => {
-    setLoading(true);
-    try {
-      const { data } = await apiClient.get("/feed");
-      setPosts(data);
-    } catch (error) {
-      toast.error(error?.response?.data?.detail || "Could not load your feed.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
+    const fetchFeed = async () => {
+      setLoading(true);
+      try {
+        const { data } = await apiClient.get("/feed");
+        setPosts(data);
+      } catch (error) {
+        toast.error(error?.response?.data?.detail || "Could not load your feed.");
+      } finally {
+        setLoading(false);
+      }
+    };
     fetchFeed();
-  }, [fetchFeed]);
+  }, []);
 
   const handleCreatePost = async ({ selectedSong, caption }) => {
     setCreatingPost(true);
@@ -83,9 +88,7 @@ export const FeedPage = ({ user, onPlayPreview }) => {
   return (
     <section className="space-y-6" data-testid="feed-page-root">
       <motion.header
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
+        {...FEED_HEADER_MOTION}
         className="space-y-2"
         data-testid="feed-page-header"
       >

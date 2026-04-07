@@ -5,6 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { SongPickerDialog } from "@/components/feed/SongPickerDialog";
 
+const CREATE_POST_MOTION = {
+  initial: { opacity: 0, y: 18 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.4 },
+};
+
 export const CreatePostForm = ({ onCreatePost, isSubmitting }) => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [selectedSong, setSelectedSong] = useState(null);
@@ -24,9 +30,7 @@ export const CreatePostForm = ({ onCreatePost, isSubmitting }) => {
 
   return (
     <motion.section
-      initial={{ opacity: 0, y: 18 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4 }}
+      {...CREATE_POST_MOTION}
       className="club-surface panel-elevated rounded-3xl p-5 md:p-6"
       data-testid="create-post-form-section"
     >

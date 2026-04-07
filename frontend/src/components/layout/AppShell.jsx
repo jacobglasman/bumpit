@@ -4,6 +4,12 @@ import { NavLink } from "react-router-dom";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 
+const TAGLINE_MOTION = {
+  initial: { opacity: 0, y: 8 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.45, delay: 0.15 },
+};
+
 const navItems = (userId) => [
   { to: "/feed", label: "Feed", icon: Home, testId: "nav-feed-link" },
   { to: "/discover", label: "Discover", icon: Search, testId: "nav-discover-link" },
@@ -31,9 +37,7 @@ export const AppShell = ({ user, onLogout, children }) => {
               BumpIt
             </p>
             <motion.p
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, delay: 0.15 }}
+              {...TAGLINE_MOTION}
               className="text-xs text-zinc-300"
               data-testid="app-shell-brand-subtitle"
             >

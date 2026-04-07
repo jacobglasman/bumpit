@@ -651,6 +651,42 @@ def create_post_document(author_id: str, metadata: Dict[str, Optional[str]], cap
     }
 
 
+def spotify_error_detail(response: requests.Response, fallback: str) -> str:
+    detail = fallback
+    try:
+        payload = response.json()
+        detail = payload.get("error", {}).get("message") or payload.get("error_description") or payload.get("error") or fallback
+    except ValueError:
+        if response.text:
+            detail = response.text[:300]
+    return detail
+
+
+def spotify_item_to_track(item: Dict[str, Any]) -> Optional[AppleSearchTrack]:
+    track_id = item.get("id")
+    if not track_id:
+        return None
+
+    artists = item.get("artists", [])
+    artist_name = ", ".join(artist.get("name", "") for artist in artists if artist.get("name")) or "Unknown Artist"
+    images = item.get("album", {}).get("images", [])
+    artwork_url = images[0].get("url") if images else None
+    song_url = item.get("external_urls", {}).get("spotify") or f"https://open.spotify.com/track/{track_id}"
+
+    return AppleSearchTrack(
+        id=track_id,
+        platform="spotify",
+        track_id=track_id,
+        song_url=song_url,
+        track_title=item.get("name", "Spotify Track"),
+        artist_name=artist_name,
+        album_name=item.get("album", {}).get("name"),
+        artwork_url=artwork_url,
+        preview_url=item.get("preview_url"),
+        embed_url=f"https://open.spotify.com/embed/track/{track_id}?utm_source=generator&theme=0&locale=en-US",
+    )
+
+
 @api_router.get("/")
 async def root() -> Dict[str, str]:
     return {"message": "BumpIt API is running"}
@@ -966,41 +1002,15 @@ async def spotify_now_playing(
             detail="Spotify token missing currently-playing scope. Reconnect Spotify.",
         )
     if not response.ok:
-        detail = "Spotify now-playing request failed"
-        try:
-            detail = response.json().get("error", {}).get("message") or detail
-        except ValueError:
-            if response.text:
-                detail = response.text[:300]
-        raise HTTPException(status_code=response.status_code, detail=detail)
+        raise HTTPException(
+            status_code=response.status_code,
+            detail=spotify_error_detail(response, "Spotify now-playing request failed"),
+        )
 
     payload = response.json()
-    item = payload.get("item")
-    if not item:
+    track = spotify_item_to_track(payload.get("item") or {})
+    if not track:
         return SpotifyNowPlayingResponse(has_track=False, is_playing=False, message="No track currently playing")
-
-    track_id = item.get("id")
-    if not track_id:
-        return SpotifyNowPlayingResponse(has_track=False, is_playing=False, message="No track currently playing")
-
-    artists = item.get("artists", [])
-    artist_name = ", ".join(artist.get("name", "") for artist in artists if artist.get("name")) or "Unknown Artist"
-    images = item.get("album", {}).get("images", [])
-    artwork_url = images[0].get("url") if images else None
-    song_url = item.get("external_urls", {}).get("spotify") or f"https://open.spotify.com/track/{track_id}"
-
-    track = AppleSearchTrack(
-        id=track_id,
-        platform="spotify",
-        track_id=track_id,
-        song_url=song_url,
-        track_title=item.get("name", "Spotify Track"),
-        artist_name=artist_name,
-        album_name=item.get("album", {}).get("name"),
-        artwork_url=artwork_url,
-        preview_url=item.get("preview_url"),
-        embed_url=f"https://open.spotify.com/embed/track/{track_id}?utm_source=generator&theme=0&locale=en-US",
-    )
 
     return SpotifyNowPlayingResponse(
         has_track=True,
@@ -1040,44 +1050,15 @@ async def spotify_search_tracks(
     if response.status_code == 401:
         raise HTTPException(status_code=401, detail="Spotify session expired")
     if not response.ok:
-        detail = "Spotify search failed"
-        try:
-            detail = response.json().get("error", {}).get("message") or detail
-        except ValueError:
-            if response.text:
-                detail = response.text[:300]
-        raise HTTPException(status_code=response.status_code, detail=detail)
+        raise HTTPException(
+            status_code=response.status_code,
+            detail=spotify_error_detail(response, "Spotify search failed"),
+        )
 
     payload = response.json()
     raw_tracks = payload.get("tracks", {}).get("items", [])
-    results: List[AppleSearchTrack] = []
-    for item in raw_tracks:
-        track_id = item.get("id")
-        if not track_id:
-            continue
-
-        artists = item.get("artists", [])
-        artist_name = ", ".join(artist.get("name", "") for artist in artists if artist.get("name")) or "Unknown Artist"
-        images = item.get("album", {}).get("images", [])
-        artwork_url = images[0].get("url") if images else None
-        song_url = item.get("external_urls", {}).get("spotify") or f"https://open.spotify.com/track/{track_id}"
-
-        results.append(
-            AppleSearchTrack(
-                id=track_id,
-                platform="spotify",
-                track_id=track_id,
-                song_url=song_url,
-                track_title=item.get("name", "Spotify Track"),
-                artist_name=artist_name,
-                album_name=item.get("album", {}).get("name"),
-                artwork_url=artwork_url,
-                preview_url=item.get("preview_url"),
-                embed_url=f"https://open.spotify.com/embed/track/{track_id}?utm_source=generator&theme=0&locale=en-US",
-            )
-        )
-
-    return results
+    tracks = [spotify_item_to_track(item) for item in raw_tracks]
+    return [track for track in tracks if track is not None]
 
 
 @api_router.post("/posts/from-picker", response_model=PostResponse)

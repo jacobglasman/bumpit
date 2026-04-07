@@ -5,6 +5,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
+const POST_CARD_MOTION = {
+  initial: { opacity: 0, y: 12 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.28 },
+};
+
 export const PostCard = ({ post, onBump, onPlayPreview }) => {
   const formatRelativeCreatedAt = (isoDate) => {
     const createdAt = new Date(isoDate);
@@ -55,9 +61,7 @@ export const PostCard = ({ post, onBump, onPlayPreview }) => {
 
   return (
     <motion.article
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.28 }}
+      {...POST_CARD_MOTION}
       data-testid={`post-card-${post.id}`}
     >
       <Card className="club-surface panel-elevated rounded-3xl border-white/10 bg-[#09090b]/80 text-zinc-100">

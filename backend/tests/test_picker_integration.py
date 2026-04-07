@@ -42,7 +42,7 @@ class TestPickerAndAppleIntegration:
         )
         assert response.status_code == 200
         data = response.json()
-        assert data["configured"] is False
+        assert not data["configured"]
         assert "storefront" in data
 
     def test_apple_developer_token_returns_400_when_unconfigured(self, api_client, auth_user):
@@ -104,7 +104,7 @@ class TestPickerAndAppleIntegration:
         assert feed_response.status_code == 200
         feed = feed_response.json()
         feed_post = next((item for item in feed if item["id"] == created["id"]), None)
-        assert feed_post is not None
+        assert feed_post
         assert feed_post["track_title"] == picker_payload["track_title"]
 
     def test_post_from_picker_rejects_unsupported_platform(self, api_client, auth_user):

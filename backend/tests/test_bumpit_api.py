@@ -184,7 +184,7 @@ class TestBumpItCoreApi:
         assert first_bump.status_code == 200
         first_data = first_bump.json()
         assert first_data["post_id"] == post_id
-        assert first_data["has_bumped"] is True
+        assert bool(first_data["has_bumped"])
         assert first_data["bump_count"] >= 1
 
         second_bump = api_client.post(

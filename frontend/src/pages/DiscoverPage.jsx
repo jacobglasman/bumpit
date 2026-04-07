@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -8,27 +8,37 @@ import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/sonner";
 import { apiClient } from "@/lib/api";
 
+const DISCOVER_HEADER_MOTION = {
+  initial: { opacity: 0, y: 12 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.3 },
+};
+
 export const DiscoverPage = () => {
   const [query, setQuery] = useState("");
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busyUserId, setBusyUserId] = useState("");
 
+  const fetchDiscoverUsers = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { data } = await apiClient.get("/users/discover", { params: { q: query } });
+      setUsers(data);
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || "Could not load users.");
+    } finally {
+      setLoading(false);
+    }
+  }, [query]);
+
   useEffect(() => {
-    const timer = setTimeout(async () => {
-      setLoading(true);
-      try {
-        const { data } = await apiClient.get("/users/discover", { params: { q: query } });
-        setUsers(data);
-      } catch (error) {
-        toast.error(error?.response?.data?.detail || "Could not load users.");
-      } finally {
-        setLoading(false);
-      }
+    const timer = setTimeout(() => {
+      fetchDiscoverUsers();
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [fetchDiscoverUsers]);
 
   const toggleFollow = async (user) => {
     setBusyUserId(user.id);
@@ -64,9 +74,7 @@ export const DiscoverPage = () => {
   return (
     <section className="space-y-6" data-testid="discover-page-root">
       <motion.header
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
+        {...DISCOVER_HEADER_MOTION}
         className="space-y-2"
         data-testid="discover-page-header"
       >
