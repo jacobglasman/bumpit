@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { ArrowBigUp, ExternalLink, Play } from "lucide-react";
 import { useParams } from "react-router-dom";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
 import { apiClient } from "@/lib/api";
-import { PostCard } from "@/components/feed/PostCard";
 
 export const ProfilePage = ({ currentUser, onPlayPreview }) => {
   const { userId } = useParams();
@@ -77,6 +77,33 @@ export const ProfilePage = ({ currentUser, onPlayPreview }) => {
     }
   };
 
+  const formatHistoryTimestamp = (isoDate) => {
+    const createdAt = new Date(isoDate);
+    if (Number.isNaN(createdAt.getTime())) return "";
+
+    const now = new Date();
+    const diffMs = now.getTime() - createdAt.getTime();
+    const diffMinutes = Math.floor(diffMs / 60000);
+    if (diffMinutes < 1) return "Just now";
+    if (diffMinutes < 60) return `${diffMinutes} minute${diffMinutes === 1 ? "" : "s"} ago`;
+
+    const createdDateOnly = new Date(createdAt.getFullYear(), createdAt.getMonth(), createdAt.getDate());
+    const todayDateOnly = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffDays = Math.floor((todayDateOnly.getTime() - createdDateOnly.getTime()) / 86400000);
+
+    const shortTime = createdAt.toLocaleTimeString([], {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+
+    if (diffDays === 0) return `Today at ${shortTime}`;
+    if (diffDays <= 6) {
+      const weekday = createdAt.toLocaleDateString([], { weekday: "short" });
+      return `${weekday} at ${shortTime}`;
+    }
+    return createdAt.toLocaleDateString([], { month: "short", day: "numeric" });
+  };
+
   if (loading) {
     return (
       <section className="club-surface rounded-3xl p-6" data-testid="profile-loading-state">
@@ -94,6 +121,9 @@ export const ProfilePage = ({ currentUser, onPlayPreview }) => {
   }
 
   const isOwnProfile = profile.user.id === currentUser?.id;
+  const historyPosts = [...profile.posts].sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+  );
 
   return (
     <section className="space-y-6" data-testid="profile-page-root">
@@ -153,20 +183,113 @@ export const ProfilePage = ({ currentUser, onPlayPreview }) => {
       </motion.div>
 
       <section className="space-y-4" data-testid="profile-posts-section">
-        {profile.posts.length === 0 ? (
+        <div className="flex items-center justify-between" data-testid="profile-history-header">
+          <h2 className="font-display text-2xl font-bold" data-testid="profile-history-heading">
+            Music history
+          </h2>
+          <p className="text-xs text-zinc-400" data-testid="profile-history-subheading">
+            Latest posts first
+          </p>
+        </div>
+
+        {historyPosts.length === 0 ? (
           <div className="club-surface rounded-3xl p-6" data-testid="profile-empty-posts-state">
             <p className="text-sm text-zinc-300">No tracks shared yet.</p>
           </div>
         ) : null}
 
-        {profile.posts.map((post) => (
-          <PostCard
-            key={post.id}
-            post={post}
-            onBump={handleBump}
-            onPlayPreview={onPlayPreview}
-          />
-        ))}
+        {historyPosts.length > 0 && (
+          <div
+            className="max-h-[70vh] overflow-y-auto pr-1"
+            data-testid="profile-history-scroll-container"
+          >
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2" data-testid="profile-history-grid">
+              {historyPosts.map((post) => (
+                <article
+                  key={post.id}
+                  className="club-surface panel-elevated rounded-3xl border border-white/10 p-4"
+                  data-testid={`profile-history-item-${post.id}`}
+                >
+                  <div className="grid grid-cols-12 gap-3" data-testid={`profile-history-item-main-${post.id}`}>
+                    <div className="col-span-4 aspect-square overflow-hidden rounded-2xl bg-zinc-900">
+                      <img
+                        src={post.artwork_url || "https://images.pexels.com/photos/28248771/pexels-photo-28248771.png"}
+                        alt={`${post.track_title} artwork`}
+                        className="h-full w-full object-cover"
+                        data-testid={`profile-history-item-artwork-${post.id}`}
+                      />
+                    </div>
+
+                    <div className="col-span-8 min-w-0 space-y-1">
+                      <p className="truncate text-base font-semibold" data-testid={`profile-history-item-track-${post.id}`}>
+                        {post.track_title}
+                      </p>
+                      <p className="truncate text-sm text-zinc-300" data-testid={`profile-history-item-artist-${post.id}`}>
+                        {post.artist_name}
+                      </p>
+                      {post.caption ? (
+                        <p className="line-clamp-2 text-sm text-zinc-200" data-testid={`profile-history-item-caption-${post.id}`}>
+                          {post.caption}
+                        </p>
+                      ) : null}
+
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+                        <span data-testid={`profile-history-item-bumps-${post.id}`}>{post.bump_count} bumps</span>
+                        <span>•</span>
+                        <span data-testid={`profile-history-item-timestamp-${post.id}`}>
+                          {formatHistoryTimestamp(post.created_at)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-2" data-testid={`profile-history-item-actions-${post.id}`}>
+                    <Button
+                      type="button"
+                      onClick={() => onPlayPreview(post)}
+                      disabled={!post.preview_url && !post.embed_url}
+                      className="min-h-11 rounded-full bg-secondary px-4 text-white hover:bg-secondary/90"
+                      data-testid={`profile-history-item-play-button-${post.id}`}
+                    >
+                      <Play className="h-4 w-4" />
+                      Play
+                    </Button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleBump(post.id)}
+                      disabled={post.has_bumped}
+                      className={`min-h-11 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
+                        post.has_bumped
+                          ? "border-primary/60 bg-primary/20 text-white"
+                          : "border-white/15 bg-white/5 text-zinc-100 hover:bg-white/10"
+                      }`}
+                      data-testid={`profile-history-item-bump-button-${post.id}`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <ArrowBigUp className="h-4 w-4" />
+                        {post.has_bumped ? "Bumped" : "Bump"}
+                      </span>
+                    </button>
+
+                    <a
+                      href={post.song_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="min-h-11 rounded-full border border-white/15 px-4 py-2 text-sm font-semibold text-zinc-200 transition-colors hover:bg-white/10"
+                      data-testid={`profile-history-item-open-source-${post.id}`}
+                    >
+                      <span className="flex items-center gap-2">
+                        Open source
+                        <ExternalLink className="h-4 w-4" />
+                      </span>
+                    </a>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
     </section>
   );
