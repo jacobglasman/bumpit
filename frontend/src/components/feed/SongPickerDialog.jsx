@@ -286,7 +286,7 @@ export const SongPickerDialog = ({ open, onOpenChange, onSongPicked }) => {
       }
 
       const { data } = await apiClient.get("/integrations/spotify/search", {
-        params: { q: spotifyQuery.trim(), limit: 12 },
+        params: { q: spotifyQuery.trim(), limit: 10 },
         headers: { "X-Spotify-Access-Token": accessToken },
       });
       setSpotifyResults(data);

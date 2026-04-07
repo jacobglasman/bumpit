@@ -785,7 +785,7 @@ async def apple_search_tracks(
         return []
 
     token = get_apple_developer_token()
-    safe_limit = max(1, min(limit, 25))
+    safe_limit = max(1, min(limit, 10))
 
     try:
         response = await asyncio.to_thread(
@@ -914,7 +914,7 @@ async def spotify_search_tracks(
     if not spotify_access_token.strip():
         raise HTTPException(status_code=400, detail="Spotify access token is missing")
 
-    safe_limit = max(1, min(limit, 25))
+    safe_limit = max(1, min(limit, 10))
     try:
         response = await asyncio.to_thread(
             requests.get,
