@@ -381,6 +381,7 @@ class PostResponse(BaseModel):
     created_at: str
     bump_count: int
     has_bumped: bool
+    friend_bumpers: List[str] = Field(default_factory=list)
 
 
 class FollowUserResponse(BaseModel):
@@ -555,16 +556,44 @@ async def build_post_responses(posts: List[Dict], viewer_user_id: str) -> List[P
     post_ids = [post["id"] for post in posts]
     bump_docs = await db.bumps.find(
         {"post_id": {"$in": post_ids}},
-        {"_id": 0, "post_id": 1, "user_id": 1},
-    ).to_list(5000)
+        {"_id": 0, "post_id": 1, "user_id": 1, "created_at": 1},
+    ).sort("created_at", DESCENDING).to_list(5000)
+
+    followed_docs = await db.follows.find(
+        {"follower_id": viewer_user_id},
+        {"_id": 0, "following_id": 1},
+    ).to_list(2000)
+    followed_user_ids = {doc["following_id"] for doc in followed_docs}
+
+    friend_bumper_user_ids = sorted({
+        bump["user_id"]
+        for bump in bump_docs
+        if bump["user_id"] in followed_user_ids
+    })
+    friend_user_map: Dict[str, str] = {}
+    if friend_bumper_user_ids:
+        friend_users = await db.users.find(
+            {"id": {"$in": friend_bumper_user_ids}},
+            {"_id": 0, "id": 1, "username": 1},
+        ).to_list(2000)
+        friend_user_map = {user["id"]: user["username"] for user in friend_users}
 
     bump_counter: Dict[str, int] = {}
     bumped_by_viewer: set[str] = set()
+    friend_bumpers_by_post: Dict[str, List[str]] = {}
     for bump in bump_docs:
         bump_post_id = bump["post_id"]
+        bump_user_id = bump["user_id"]
         bump_counter[bump_post_id] = bump_counter.get(bump_post_id, 0) + 1
-        if bump["user_id"] == viewer_user_id:
+        if bump_user_id == viewer_user_id:
             bumped_by_viewer.add(bump_post_id)
+
+        if bump_user_id in followed_user_ids:
+            username = friend_user_map.get(bump_user_id)
+            if username:
+                current = friend_bumpers_by_post.setdefault(bump_post_id, [])
+                if username not in current and len(current) < 3:
+                    current.append(username)
 
     response: List[PostResponse] = []
     for post in posts:
@@ -590,6 +619,7 @@ async def build_post_responses(posts: List[Dict], viewer_user_id: str) -> List[P
                 created_at=post["created_at"],
                 bump_count=bump_counter.get(post["id"], 0),
                 has_bumped=post["id"] in bumped_by_viewer,
+                friend_bumpers=friend_bumpers_by_post.get(post["id"], []),
             )
         )
 

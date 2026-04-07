@@ -10,6 +10,14 @@ export const PostCard = ({ post, onBump, onPlayPreview }) => {
   const canPlay = Boolean(post.preview_url || post.embed_url);
   const createdAtLabel = new Date(post.created_at).toLocaleString();
   const avatarFallback = post.author?.username?.slice(0, 2).toUpperCase() || "BI";
+  const friendBumpers = post.friend_bumpers || [];
+
+  const friendBumpLabel = (() => {
+    if (friendBumpers.length === 0) return "";
+    if (friendBumpers.length === 1) return `${friendBumpers[0]} bumped this`;
+    if (friendBumpers.length === 2) return `${friendBumpers[0]} and ${friendBumpers[1]} bumped this`;
+    return `${friendBumpers[0]}, ${friendBumpers[1]} and ${friendBumpers.length - 2} others bumped this`;
+  })();
 
   return (
     <motion.article
@@ -69,6 +77,15 @@ export const PostCard = ({ post, onBump, onPlayPreview }) => {
             </div>
           </div>
 
+          {friendBumpLabel ? (
+            <p
+              className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-zinc-200"
+              data-testid={`post-friend-bump-label-${post.id}`}
+            >
+              👤 {friendBumpLabel}
+            </p>
+          ) : null}
+
           <div className="flex flex-wrap items-center gap-3" data-testid={`post-actions-${post.id}`}>
             <Button
               type="button"
@@ -99,6 +116,14 @@ export const PostCard = ({ post, onBump, onPlayPreview }) => {
                 <span data-testid={`post-bump-count-${post.id}`}>{post.bump_count}</span>
               </span>
             </motion.button>
+
+            <span
+              className="text-xs text-zinc-400"
+              data-testid={`post-bump-hint-${post.id}`}
+              title="Bump to show friends what you're listening to."
+            >
+              Bump to show friends what you're listening to.
+            </span>
 
             <a
               href={post.song_url}
