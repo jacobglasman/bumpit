@@ -333,6 +333,13 @@ class SpotifyTokenResponse(BaseModel):
     token_type: str
 
 
+class SpotifyNowPlayingResponse(BaseModel):
+    has_track: bool
+    is_playing: bool = False
+    track: Optional[AppleSearchTrack] = None
+    message: Optional[str] = None
+
+
 class AuthorSummary(BaseModel):
     id: str
     username: str
@@ -927,6 +934,80 @@ async def spotify_refresh_token(
     if not token.get("refresh_token"):
         token["refresh_token"] = payload.refresh_token
     return SpotifyTokenResponse(**token)
+
+
+@api_router.get("/integrations/spotify/now-playing", response_model=SpotifyNowPlayingResponse)
+async def spotify_now_playing(
+    spotify_access_token: str = Header(default="", alias="X-Spotify-Access-Token"),
+    current_user: UserPublic = Depends(get_current_user),
+) -> SpotifyNowPlayingResponse:
+    _ = current_user
+    token = spotify_access_token.strip()
+    if not token:
+        raise HTTPException(status_code=400, detail="Spotify access token is missing")
+
+    try:
+        response = await asyncio.to_thread(
+            requests.get,
+            "https://api.spotify.com/v1/me/player/currently-playing",
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=10,
+        )
+    except requests.RequestException as exc:
+        raise HTTPException(status_code=502, detail="Spotify now-playing request failed") from exc
+
+    if response.status_code == 204:
+        return SpotifyNowPlayingResponse(has_track=False, is_playing=False, message="No track currently playing")
+    if response.status_code == 401:
+        raise HTTPException(status_code=401, detail="Spotify session expired")
+    if response.status_code == 403:
+        raise HTTPException(
+            status_code=403,
+            detail="Spotify token missing currently-playing scope. Reconnect Spotify.",
+        )
+    if not response.ok:
+        detail = "Spotify now-playing request failed"
+        try:
+            detail = response.json().get("error", {}).get("message") or detail
+        except ValueError:
+            if response.text:
+                detail = response.text[:300]
+        raise HTTPException(status_code=response.status_code, detail=detail)
+
+    payload = response.json()
+    item = payload.get("item")
+    if not item:
+        return SpotifyNowPlayingResponse(has_track=False, is_playing=False, message="No track currently playing")
+
+    track_id = item.get("id")
+    if not track_id:
+        return SpotifyNowPlayingResponse(has_track=False, is_playing=False, message="No track currently playing")
+
+    artists = item.get("artists", [])
+    artist_name = ", ".join(artist.get("name", "") for artist in artists if artist.get("name")) or "Unknown Artist"
+    images = item.get("album", {}).get("images", [])
+    artwork_url = images[0].get("url") if images else None
+    song_url = item.get("external_urls", {}).get("spotify") or f"https://open.spotify.com/track/{track_id}"
+
+    track = AppleSearchTrack(
+        id=track_id,
+        platform="spotify",
+        track_id=track_id,
+        song_url=song_url,
+        track_title=item.get("name", "Spotify Track"),
+        artist_name=artist_name,
+        album_name=item.get("album", {}).get("name"),
+        artwork_url=artwork_url,
+        preview_url=item.get("preview_url"),
+        embed_url=f"https://open.spotify.com/embed/track/{track_id}?utm_source=generator&theme=0&locale=en-US",
+    )
+
+    return SpotifyNowPlayingResponse(
+        has_track=True,
+        is_playing=bool(payload.get("is_playing")),
+        track=track,
+        message=None,
+    )
 
 
 @api_router.get("/integrations/spotify/search", response_model=List[AppleSearchTrack])

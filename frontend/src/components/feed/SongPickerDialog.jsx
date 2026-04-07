@@ -83,6 +83,9 @@ export const SongPickerDialog = ({ open, onOpenChange, onSongPicked }) => {
   const [spotifyResults, setSpotifyResults] = useState([]);
   const [spotifyError, setSpotifyError] = useState("");
   const [spotifySession, setSpotifySession] = useState(readSpotifySession());
+  const [spotifyNowPlaying, setSpotifyNowPlaying] = useState(null);
+  const [spotifyNowPlayingLoading, setSpotifyNowPlayingLoading] = useState(false);
+  const [spotifyNowPlayingMessage, setSpotifyNowPlayingMessage] = useState("");
 
   const spotifyConnected = useMemo(() => Boolean(spotifySession?.access_token), [spotifySession]);
 
@@ -98,6 +101,15 @@ export const SongPickerDialog = ({ open, onOpenChange, onSongPicked }) => {
     };
     loadSpotifyConfig();
   }, [open]);
+
+  useEffect(() => {
+    if (!open || activeTab !== "spotify" || !spotifyConnected) return;
+
+    const run = async () => {
+      await fetchSpotifyNowPlaying();
+    };
+    run();
+  }, [open, activeTab, spotifyConnected]);
 
   const refreshSpotifyAccessToken = async () => {
     if (!spotifySession?.refresh_token) return null;
@@ -126,6 +138,37 @@ export const SongPickerDialog = ({ open, onOpenChange, onSongPicked }) => {
       return spotifySession.access_token;
     }
     return refreshSpotifyAccessToken();
+  };
+
+  const fetchSpotifyNowPlaying = async () => {
+    if (!spotifyConnected) return;
+
+    setSpotifyNowPlayingLoading(true);
+    setSpotifyNowPlayingMessage("");
+    try {
+      const accessToken = await getValidSpotifyToken();
+      if (!accessToken) {
+        throw new Error("Spotify session expired. Connect again.");
+      }
+
+      const { data } = await apiClient.get("/integrations/spotify/now-playing", {
+        headers: { "X-Spotify-Access-Token": accessToken },
+      });
+
+      if (data.has_track && data.track) {
+        setSpotifyNowPlaying(data.track);
+        setSpotifyNowPlayingMessage("");
+      } else {
+        setSpotifyNowPlaying(null);
+        setSpotifyNowPlayingMessage(data.message || "No track currently playing.");
+      }
+    } catch (error) {
+      const detail = error?.response?.data?.detail || error?.message || "Could not fetch now playing track.";
+      setSpotifyNowPlaying(null);
+      setSpotifyNowPlayingMessage(detail);
+    } finally {
+      setSpotifyNowPlayingLoading(false);
+    }
   };
 
   const connectAppleMusic = async () => {
@@ -471,6 +514,50 @@ export const SongPickerDialog = ({ open, onOpenChange, onSongPicked }) => {
                   "Connect Spotify"
                 )}
               </Button>
+            )}
+
+            {spotifyConnected && (
+              <div
+                className="space-y-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4"
+                data-testid="song-picker-spotify-now-playing-banner"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs uppercase tracking-[0.16em] text-emerald-200" data-testid="song-picker-spotify-now-playing-kicker">
+                    Spotify quick post
+                  </p>
+                  <button
+                    type="button"
+                    onClick={fetchSpotifyNowPlaying}
+                    className="min-h-11 rounded-full border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200 transition-colors hover:bg-emerald-500/20"
+                    data-testid="song-picker-spotify-now-playing-refresh-button"
+                  >
+                    Refresh
+                  </button>
+                </div>
+
+                {spotifyNowPlayingLoading ? (
+                  <p className="text-sm text-emerald-100" data-testid="song-picker-spotify-now-playing-loading">
+                    Checking your currently playing track...
+                  </p>
+                ) : null}
+
+                {!spotifyNowPlayingLoading && spotifyNowPlaying ? (
+                  <button
+                    type="button"
+                    onClick={() => pickSong(spotifyNowPlaying)}
+                    className="min-h-11 w-full rounded-xl border border-emerald-400/40 bg-emerald-500/20 px-4 py-3 text-left text-sm font-semibold text-emerald-100 transition-colors hover:bg-emerald-500/30"
+                    data-testid="song-picker-spotify-now-playing-use-button"
+                  >
+                    🎵 Now Playing: {spotifyNowPlaying.track_title} — Post this?
+                  </button>
+                ) : null}
+
+                {!spotifyNowPlayingLoading && !spotifyNowPlaying ? (
+                  <p className="text-sm text-emerald-100/90" data-testid="song-picker-spotify-now-playing-empty-message">
+                    {spotifyNowPlayingMessage || "Start playing a song on Spotify, then refresh to post it instantly."}
+                  </p>
+                ) : null}
+              </div>
             )}
 
             {!spotifyConfig?.configured && (
