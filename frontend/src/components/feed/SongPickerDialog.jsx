@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, Search } from "lucide-react";
+import { CheckCircle2, Loader2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -446,22 +446,32 @@ export const SongPickerDialog = ({ open, onOpenChange, onSongPicked }) => {
               </p>
             </div>
 
-            <Button
-              type="button"
-              onClick={connectSpotify}
-              disabled={spotifyLoading || !spotifyConfig?.configured}
-              className="min-h-11 rounded-full bg-[#1DB954] px-5 font-semibold text-black hover:bg-[#1DB954]/90 disabled:bg-zinc-700 disabled:text-zinc-300"
-              data-testid="song-picker-spotify-connect-button"
-            >
-              {spotifyLoading ? (
-                <span className="flex items-center gap-2">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Connecting...
-                </span>
-              ) : (
-                "Connect Spotify"
-              )}
-            </Button>
+            {spotifyConnected ? (
+              <div
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-4 py-2 text-sm font-semibold text-emerald-300"
+                data-testid="song-picker-spotify-connected-indicator"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                Connected
+              </div>
+            ) : (
+              <Button
+                type="button"
+                onClick={connectSpotify}
+                disabled={spotifyLoading || !spotifyConfig?.configured}
+                className="min-h-11 rounded-full bg-[#1DB954] px-5 font-semibold text-black hover:bg-[#1DB954]/90 disabled:bg-zinc-700 disabled:text-zinc-300"
+                data-testid="song-picker-spotify-connect-button"
+              >
+                {spotifyLoading ? (
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Connecting...
+                  </span>
+                ) : (
+                  "Connect Spotify"
+                )}
+              </Button>
+            )}
 
             {!spotifyConfig?.configured && (
               <p className="text-xs text-zinc-300" data-testid="song-picker-spotify-config-warning">
