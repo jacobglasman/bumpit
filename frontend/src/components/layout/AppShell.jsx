@@ -1,4 +1,5 @@
 import { Home, LogOut, Search, UserRound } from "lucide-react";
+import { motion } from "framer-motion";
 import { NavLink } from "react-router-dom";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -29,9 +30,15 @@ export const AppShell = ({ user, onLogout, children }) => {
             <p className="font-display text-2xl font-extrabold" data-testid="app-shell-brand-name">
               BumpIt
             </p>
-            <p className="text-xs text-zinc-300" data-testid="app-shell-brand-subtitle">
+            <motion.p
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: 0.15 }}
+              className="text-xs text-zinc-300"
+              data-testid="app-shell-brand-subtitle"
+            >
               Share what you're listening to, discover what your friends are Bumping
-            </p>
+            </motion.p>
           </div>
 
           <div className="flex items-center gap-3">
