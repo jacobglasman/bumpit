@@ -30,7 +30,7 @@ export const AppShell = ({ user, onLogout, children }) => {
               BumpIt
             </p>
             <p className="text-xs text-zinc-300" data-testid="app-shell-brand-subtitle">
-              Social music feed
+              Share what you're listening to, discover what your friends are Bumping
             </p>
           </div>
 
