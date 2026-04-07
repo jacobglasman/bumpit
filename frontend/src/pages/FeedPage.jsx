@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Plus } from "lucide-react";
+import { Link } from "react-router-dom";
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -108,7 +109,18 @@ export const FeedPage = ({ user, onPlayPreview }) => {
 
         {!loading && posts.length === 0 ? (
           <div className="club-surface rounded-3xl border border-white/10 p-6" data-testid="feed-empty-state">
-            <p className="text-sm text-zinc-200">No posts yet. Follow users and share your first track.</p>
+            <p className="text-sm text-zinc-200" data-testid="feed-empty-state-message">
+              No posts yet. Follow users and share your first track.
+            </p>
+            <Link to="/discover" data-testid="feed-empty-state-find-friends-link">
+              <Button
+                type="button"
+                className="mt-4 min-h-11 rounded-full bg-primary px-5 text-white hover:bg-primary/90"
+                data-testid="feed-empty-state-find-friends-button"
+              >
+                Find Friends
+              </Button>
+            </Link>
           </div>
         ) : null}
 
