@@ -178,7 +178,7 @@ export const useSpotifyPicker = ({ open, activeTab }) => {
         return;
       }
 
-      const redirectOrigin = new URL(config.redirect_uri).origin;
+      const redirectOrigin = window.location.origin;
       const code = await waitForSpotifyPopupResult({ popup, oauthState, redirectOrigin });
 
       const tokenResponse = await apiClient.post("/integrations/spotify/token", {
