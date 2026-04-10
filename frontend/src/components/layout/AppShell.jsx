@@ -18,7 +18,9 @@ const navItems = (userId) => [
 
 const navClass = ({ isActive }) =>
   `min-h-11 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
-    isActive ? "bg-primary text-white" : "text-stone-600 hover:bg-black/5 hover:text-stone-900"
+    isActive
+      ? "bg-black/10 text-stone-900 shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)]"
+      : "text-stone-600 hover:bg-black/5 hover:text-stone-900"
   }`;
 
 export const AppShell = ({ user, onLogout, children }) => {
@@ -113,7 +115,9 @@ export const AppShell = ({ user, onLogout, children }) => {
               to={item.to}
               className={({ isActive }) =>
                 `min-h-11 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-                  isActive ? "bg-primary text-white" : "text-stone-600 hover:text-stone-900"
+                  isActive
+                    ? "bg-black/10 text-stone-900 shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)]"
+                    : "text-stone-600 hover:text-stone-900"
                 }`
               }
               data-testid={`mobile-${item.testId}`}
