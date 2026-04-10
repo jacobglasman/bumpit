@@ -41,7 +41,7 @@ export const AppShell = ({ user, onLogout, children }) => {
               className="text-xs text-zinc-300"
               data-testid="app-shell-brand-subtitle"
             >
-              Share what you're listening to, discover what your friends are Bumping
+              What are you bumping?
             </motion.p>
           </div>
 
