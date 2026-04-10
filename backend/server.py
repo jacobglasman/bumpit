@@ -391,6 +391,17 @@ class PostResponse(BaseModel):
     friend_bumpers: List[str] = Field(default_factory=list)
 
 
+class TrendingTrackResponse(BaseModel):
+    post_id: str
+    track_title: str
+    artist_name: str
+    artwork_url: Optional[str] = None
+    bump_count: int
+    platform: str
+    song_url: str
+    author: AuthorSummary
+
+
 class FollowUserResponse(BaseModel):
     id: str
     username: str
@@ -1170,6 +1181,77 @@ async def discover_users(
             )
         )
     return response
+
+
+@api_router.get("/discover/trending-tracks", response_model=List[TrendingTrackResponse])
+async def discover_trending_tracks(
+    limit: int = 12,
+    current_user: UserPublic = Depends(get_current_user),
+) -> List[TrendingTrackResponse]:
+    _ = current_user
+    safe_limit = max(1, min(limit, 30))
+
+    bump_groups = await db.bumps.aggregate(
+        [
+            {"$group": {"_id": "$post_id", "bump_count": {"$sum": 1}}},
+            {"$sort": {"bump_count": -1}},
+            {"$limit": safe_limit},
+        ]
+    ).to_list(safe_limit)
+
+    if not bump_groups:
+        return []
+
+    post_ids = [entry.get("_id") for entry in bump_groups if entry.get("_id")]
+    posts = await db.posts.find(
+        {"id": {"$in": post_ids}},
+        {
+            "_id": 0,
+            "id": 1,
+            "track_title": 1,
+            "artist_name": 1,
+            "artwork_url": 1,
+            "platform": 1,
+            "song_url": 1,
+            "author_id": 1,
+        },
+    ).to_list(len(post_ids))
+    post_map = {post["id"]: post for post in posts}
+
+    author_ids = sorted({post["author_id"] for post in posts})
+    authors = await db.users.find(
+        {"id": {"$in": author_ids}},
+        {"_id": 0, "id": 1, "username": 1, "avatar_url": 1},
+    ).to_list(len(author_ids) or 1)
+    author_map = {author["id"]: author for author in authors}
+
+    trending: List[TrendingTrackResponse] = []
+    for entry in bump_groups:
+        post_id = entry.get("_id")
+        bump_count = int(entry.get("bump_count", 0))
+        post = post_map.get(post_id)
+        if not post:
+            continue
+
+        author = author_map.get(
+            post["author_id"],
+            {"id": post["author_id"], "username": "Unknown", "avatar_url": safe_avatar("Unknown")},
+        )
+
+        trending.append(
+            TrendingTrackResponse(
+                post_id=post["id"],
+                track_title=post.get("track_title", "Untitled Track"),
+                artist_name=post.get("artist_name", "Unknown Artist"),
+                artwork_url=post.get("artwork_url"),
+                bump_count=bump_count,
+                platform=post.get("platform", "spotify"),
+                song_url=post.get("song_url", ""),
+                author=AuthorSummary(**author),
+            )
+        )
+
+    return trending
 
 
 @api_router.post("/users/{user_id}/follow", response_model=FollowActionResponse)
