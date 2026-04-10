@@ -120,3 +120,10 @@ build me a social media app called BumpIt where you can share songs with friends
 - Test quality updates:
   - Updated brittle literal comparisons and added `/app/memory/test_credentials.md` for stable QA context.
 - Replaced external noise asset URL with local CSS-generated texture to remove runtime 403 console error.
+
+
+## Iteration Update — Warm Lo-fi Visual Redesign
+- Updated visual direction to warm, inviting lo-fi studio aesthetic with near-black base (`#0E0D0B`), hot-pink primary accents, muted violet secondary, and off-white card/modal surfaces.
+- Swapped heading typography to rounded grotesque style (`Sora`) and metadata to mono (`IBM Plex Mono`).
+- Refined key surfaces (feed cards, composer modal, picker modal, nav cards) to feel intimate and curated.
+- Added stable dialog close selector/accessibility contract (`data-testid="dialog-close-button"`, `aria-label="Close dialog"`) and validated close/open/reopen flows.
