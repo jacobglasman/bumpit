@@ -127,3 +127,11 @@ build me a social media app called BumpIt where you can share songs with friends
 - Swapped heading typography to rounded grotesque style (`Sora`) and metadata to mono (`IBM Plex Mono`).
 - Refined key surfaces (feed cards, composer modal, picker modal, nav cards) to feel intimate and curated.
 - Added stable dialog close selector/accessibility contract (`data-testid="dialog-close-button"`, `aria-label="Close dialog"`) and validated close/open/reopen flows.
+
+
+## Iteration Update — Discover Redesign (Trending First)
+- Added backend endpoint: `GET /api/discover/trending-tracks` to return most bumped songs (descending by bump count).
+- Reworked Discover page IA:
+  - Top section: **Trending tracks** cards (album art, track title, artist, bump count, open-link action)
+  - Lower section: **People to follow** with existing search + follow actions
+- Updated Discover page copy to emphasize trend discovery: “See what’s bumping right now”.
