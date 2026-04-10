@@ -78,3 +78,6 @@ agenthub/agents/youtube/db
 
 # Mobile development
 android-sdk/ 
+
+# Local QA credentials
+memory/test_credentials.md

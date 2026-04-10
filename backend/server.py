@@ -564,12 +564,12 @@ async def build_post_responses(posts: List[Dict], viewer_user_id: str) -> List[P
     bump_docs = await db.bumps.find(
         {"post_id": {"$in": post_ids}},
         {"_id": 0, "post_id": 1, "user_id": 1, "created_at": 1},
-    ).sort("created_at", DESCENDING).to_list(5000)
+    ).sort("created_at", DESCENDING).to_list(1000)
 
     followed_docs = await db.follows.find(
         {"follower_id": viewer_user_id},
         {"_id": 0, "following_id": 1},
-    ).to_list(2000)
+    ).to_list(500)
     followed_user_ids = {doc["following_id"] for doc in followed_docs}
 
     friend_bumper_user_ids = sorted({
@@ -582,7 +582,7 @@ async def build_post_responses(posts: List[Dict], viewer_user_id: str) -> List[P
         friend_users = await db.users.find(
             {"id": {"$in": friend_bumper_user_ids}},
             {"_id": 0, "id": 1, "username": 1},
-        ).to_list(2000)
+        ).to_list(500)
         friend_user_map = {user["id"]: user["username"] for user in friend_users}
 
     bump_counter: Dict[str, int] = {}
@@ -1113,7 +1113,7 @@ async def get_feed(
     follow_docs = await db.follows.find(
         {"follower_id": current_user.id},
         {"_id": 0, "following_id": 1},
-    ).to_list(2000)
+    ).to_list(500)
     author_ids = [current_user.id, *[doc["following_id"] for doc in follow_docs]]
 
     posts = await db.posts.find(
