@@ -149,14 +149,14 @@ export const FeedPage = ({ user, onPlayPreview }) => {
 
       <Dialog open={composerOpen} onOpenChange={setComposerOpen}>
         <DialogContent
-          className="max-h-[88vh] max-w-3xl overflow-y-auto rounded-3xl border-white/10 bg-[#09090b] text-white"
+          className="club-surface max-h-[88vh] max-w-3xl overflow-y-auto rounded-3xl border-black/10"
           data-testid="feed-composer-dialog"
         >
           <DialogHeader>
             <DialogTitle className="font-display text-2xl" data-testid="feed-composer-dialog-title">
               Create a new post
             </DialogTitle>
-            <DialogDescription className="text-zinc-300" data-testid="feed-composer-dialog-description">
+            <DialogDescription className="text-zinc-400" data-testid="feed-composer-dialog-description">
               Pick a track, add your caption, and post it to your feed.
             </DialogDescription>
           </DialogHeader>
