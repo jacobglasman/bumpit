@@ -53,6 +53,11 @@
     background: rgba(232, 220, 203, 0.85);
 }
 
+.sidebar-nav a::before,
+.sidebar-nav a::after {
+    content: none !important;
+}
+
 .equalizer {
     display: inline-flex;
     gap: 0.2rem;

@@ -19,7 +19,7 @@ const navItems = (userId) => [
 const navClass = ({ isActive }) =>
   `min-h-11 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
     isActive
-      ? "bg-black/10 text-stone-900 shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)]"
+      ? "bg-[#d8cbe3] text-stone-900 shadow-[inset_0_0_0_1px_rgba(58,34,25,0.12)]"
       : "text-stone-600 hover:bg-black/5 hover:text-stone-900"
   }`;
 
@@ -71,13 +71,13 @@ export const AppShell = ({ user, onLogout, children }) => {
             <p className="mb-3 text-xs uppercase tracking-[0.2em] text-zinc-400" data-testid="desktop-sidebar-title">
               Navigate
             </p>
-            <nav className="space-y-2" data-testid="desktop-sidebar-links">
+            <nav className="sidebar-nav space-y-2" data-testid="desktop-sidebar-links">
               {links.map((item) => {
                 const Icon = item.icon;
                 return (
                   <NavLink key={item.to} to={item.to} className={navClass} data-testid={item.testId}>
                     <span className="flex items-center gap-2">
-                      <Icon className="h-4 w-4" />
+                      <Icon className="h-4 w-4 stroke-[1.8]" />
                       {item.label}
                     </span>
                   </NavLink>
@@ -116,7 +116,7 @@ export const AppShell = ({ user, onLogout, children }) => {
               className={({ isActive }) =>
                 `min-h-11 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
                   isActive
-                    ? "bg-black/10 text-stone-900 shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)]"
+                    ? "bg-[#d8cbe3] text-stone-900 shadow-[inset_0_0_0_1px_rgba(58,34,25,0.12)]"
                     : "text-stone-600 hover:text-stone-900"
                 }`
               }
