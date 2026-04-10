@@ -1,4 +1,4 @@
-import { Home, LogOut, Search, UserRound } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { motion } from "framer-motion";
 import { NavLink } from "react-router-dom";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -11,13 +11,13 @@ const TAGLINE_MOTION = {
 };
 
 const navItems = (userId) => [
-  { to: "/feed", label: "Feed", icon: Home, testId: "nav-feed-link" },
-  { to: "/discover", label: "Discover", icon: Search, testId: "nav-discover-link" },
-  { to: `/profile/${userId}`, label: "Profile", icon: UserRound, testId: "nav-profile-link" },
+  { to: "/feed", label: "Feed", iconText: "F", testId: "nav-feed-link" },
+  { to: "/discover", label: "Discover", iconText: "D", testId: "nav-discover-link" },
+  { to: `/profile/${userId}`, label: "Profile", iconText: "P", testId: "nav-profile-link" },
 ];
 
 const navClass = ({ isActive }) =>
-  `min-h-11 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+  `flex min-h-11 w-full items-center rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
     isActive
       ? "bg-[#d8cbe3] text-stone-900 shadow-[inset_0_0_0_1px_rgba(58,34,25,0.12)]"
       : "text-stone-600 hover:bg-black/5 hover:text-stone-900"
@@ -73,13 +73,12 @@ export const AppShell = ({ user, onLogout, children }) => {
             </p>
             <nav className="sidebar-nav space-y-2" data-testid="desktop-sidebar-links">
               {links.map((item) => {
-                const Icon = item.icon;
                 return (
                   <NavLink key={item.to} to={item.to} className={navClass} data-testid={item.testId}>
-                    <span className="flex items-center gap-2">
-                      <Icon className="h-4 w-4 stroke-[1.8]" />
-                      {item.label}
+                    <span className="metadata-text mr-2 inline-flex h-5 w-5 items-center justify-center rounded-md bg-black/5 text-[11px] font-semibold text-stone-700">
+                      {item.iconText}
                     </span>
+                    <span>{item.label}</span>
                   </NavLink>
                 );
               })}
@@ -108,7 +107,6 @@ export const AppShell = ({ user, onLogout, children }) => {
         data-testid="mobile-bottom-nav"
       >
         {links.map((item) => {
-          const Icon = item.icon;
           return (
             <NavLink
               key={item.to}
@@ -122,10 +120,10 @@ export const AppShell = ({ user, onLogout, children }) => {
               }
               data-testid={`mobile-${item.testId}`}
             >
-              <span className="flex items-center gap-1">
-                <Icon className="h-4 w-4" />
-                {item.label}
+              <span className="metadata-text mr-1 inline-flex h-4 w-4 items-center justify-center rounded-sm bg-black/5 text-[10px] font-semibold text-stone-700">
+                {item.iconText}
               </span>
+              <span>{item.label}</span>
             </NavLink>
           );
         })}
