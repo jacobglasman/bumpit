@@ -137,7 +137,7 @@ export const SongPickerDialog = ({ open, onOpenChange, onSongPicked }) => {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[85vh] max-w-3xl overflow-y-auto rounded-3xl border-white/10 bg-[#09090b] text-white"
+        className="club-surface max-h-[85vh] max-w-3xl overflow-y-auto rounded-3xl border-black/10 text-stone-900"
         data-testid="song-picker-dialog"
       >
         <DialogHeader>

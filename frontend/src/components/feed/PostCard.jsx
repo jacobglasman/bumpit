@@ -64,12 +64,12 @@ export const PostCard = ({ post, onBump, onPlayPreview }) => {
       {...POST_CARD_MOTION}
       data-testid={`post-card-${post.id}`}
     >
-      <Card className="club-surface panel-elevated rounded-3xl border-white/10 bg-[#09090b]/80 text-zinc-100">
+      <Card className="club-surface panel-elevated rounded-3xl border-black/10 text-stone-900">
         <CardContent className="space-y-5 p-5">
           <div className="flex items-center justify-between gap-3" data-testid={`post-header-${post.id}`}>
             <Link
               to={`/profile/${post.author.id}`}
-              className="flex min-h-11 items-center gap-3 rounded-2xl px-1 transition-colors hover:bg-white/5"
+              className="flex min-h-11 items-center gap-3 rounded-2xl px-1 transition-colors hover:bg-black/5"
               data-testid={`post-author-link-${post.id}`}
             >
               <Avatar className="h-10 w-10 border border-white/10" data-testid={`post-author-avatar-${post.id}`}>
@@ -80,18 +80,18 @@ export const PostCard = ({ post, onBump, onPlayPreview }) => {
                 <p className="text-sm font-semibold" data-testid={`post-author-name-${post.id}`}>
                   {post.author.username}
                 </p>
-                <p className="text-xs text-zinc-400" data-testid={`post-created-at-${post.id}`}>
+                <p className="metadata-text text-xs text-zinc-400" data-testid={`post-created-at-${post.id}`}>
                   {createdAtLabel}
                 </p>
               </div>
             </Link>
-            <p className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs" data-testid={`post-platform-${post.id}`}>
+            <p className="metadata-text rounded-full border border-black/10 bg-black/5 px-3 py-1 text-xs" data-testid={`post-platform-${post.id}`}>
               {post.platform === "spotify" ? "Spotify" : "Apple Music"}
             </p>
           </div>
 
           <div className="grid grid-cols-12 gap-4" data-testid={`post-main-content-${post.id}`}>
-            <div className="col-span-4 aspect-square overflow-hidden rounded-2xl bg-zinc-900">
+            <div className="col-span-4 aspect-square overflow-hidden rounded-2xl bg-stone-200">
               <img
                 src={post.artwork_url || "https://images.pexels.com/photos/28248771/pexels-photo-28248771.png"}
                 alt={`${post.track_title} artwork`}
@@ -104,7 +104,7 @@ export const PostCard = ({ post, onBump, onPlayPreview }) => {
               <h3 className="line-clamp-2 text-base font-semibold" data-testid={`post-track-title-${post.id}`}>
                 {post.track_title}
               </h3>
-              <p className="text-sm text-zinc-300" data-testid={`post-track-artist-${post.id}`}>
+              <p className="text-sm text-zinc-400" data-testid={`post-track-artist-${post.id}`}>
                 {post.artist_name}
               </p>
               {post.caption ? (
@@ -117,7 +117,7 @@ export const PostCard = ({ post, onBump, onPlayPreview }) => {
 
           {friendBumpLabel ? (
             <p
-              className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-zinc-200"
+              className="rounded-xl border border-black/10 bg-black/5 px-3 py-2 text-xs text-zinc-300"
               data-testid={`post-friend-bump-label-${post.id}`}
             >
               👤 {friendBumpLabel}
@@ -144,7 +144,7 @@ export const PostCard = ({ post, onBump, onPlayPreview }) => {
               className={`min-h-11 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
                 post.has_bumped
                   ? "border-primary/60 bg-primary/20 text-white"
-                  : "border-white/15 bg-white/5 text-zinc-100 hover:bg-white/10"
+                  : "border-black/15 bg-black/5 text-stone-800 hover:bg-black/10"
               }`}
               data-testid={`post-bump-button-${post.id}`}
             >
@@ -156,7 +156,7 @@ export const PostCard = ({ post, onBump, onPlayPreview }) => {
             </motion.button>
 
             <span
-              className="text-xs text-zinc-400"
+              className="metadata-text text-xs text-zinc-400"
               data-testid={`post-bump-hint-${post.id}`}
               title="Bump to show friends what you're listening to."
             >
@@ -167,7 +167,7 @@ export const PostCard = ({ post, onBump, onPlayPreview }) => {
               href={post.song_url}
               target="_blank"
               rel="noreferrer"
-              className="min-h-11 rounded-full border border-white/15 px-4 py-2 text-sm font-semibold text-zinc-200 transition-colors hover:bg-white/10"
+              className="min-h-11 rounded-full border border-black/15 px-4 py-2 text-sm font-semibold text-zinc-300 transition-colors hover:bg-black/10"
               data-testid={`post-open-source-link-${post.id}`}
             >
               <span className="flex items-center gap-2">

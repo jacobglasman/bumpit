@@ -18,7 +18,7 @@ const navItems = (userId) => [
 
 const navClass = ({ isActive }) =>
   `min-h-11 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
-    isActive ? "bg-primary text-white" : "text-zinc-300 hover:bg-white/10 hover:text-white"
+    isActive ? "bg-primary text-white" : "text-stone-600 hover:bg-black/5 hover:text-stone-900"
   }`;
 
 export const AppShell = ({ user, onLogout, children }) => {
@@ -53,7 +53,7 @@ export const AppShell = ({ user, onLogout, children }) => {
             <Button
               onClick={onLogout}
               variant="outline"
-              className="min-h-11 rounded-full border-white/20 bg-transparent px-4 text-zinc-100 hover:bg-white/10"
+              className="min-h-11 rounded-full border-black/20 bg-transparent px-4 text-stone-700 hover:bg-black/5"
               data-testid="app-shell-logout-button"
             >
               <LogOut className="h-4 w-4" />
@@ -113,7 +113,7 @@ export const AppShell = ({ user, onLogout, children }) => {
               to={item.to}
               className={({ isActive }) =>
                 `min-h-11 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-                  isActive ? "bg-primary text-white" : "text-zinc-300 hover:text-white"
+                  isActive ? "bg-primary text-white" : "text-stone-600 hover:text-stone-900"
                 }`
               }
               data-testid={`mobile-${item.testId}`}

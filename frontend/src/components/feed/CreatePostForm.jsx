@@ -42,7 +42,7 @@ export const CreatePostForm = ({ onCreatePost, isSubmitting }) => {
           <h2 className="font-display text-xl font-bold" data-testid="create-post-heading">
             Share a song
           </h2>
-          <p className="text-xs text-zinc-300" data-testid="create-post-subheading">
+          <p className="text-xs text-zinc-400" data-testid="create-post-subheading">
             Pick directly from Apple Music or Spotify app popup
           </p>
         </div>
@@ -61,10 +61,10 @@ export const CreatePostForm = ({ onCreatePost, isSubmitting }) => {
 
           {selectedSong ? (
             <div
-              className="grid grid-cols-12 items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-3"
+              className="grid grid-cols-12 items-center gap-3 rounded-2xl border border-black/10 bg-black/5 p-3"
               data-testid="create-post-selected-song-card"
             >
-              <div className="col-span-3 aspect-square overflow-hidden rounded-xl bg-zinc-900">
+              <div className="col-span-3 aspect-square overflow-hidden rounded-xl bg-stone-200">
                 <img
                   src={selectedSong.artwork_url || "https://images.pexels.com/photos/28248771/pexels-photo-28248771.png"}
                   alt={`${selectedSong.track_title} artwork`}
@@ -76,23 +76,23 @@ export const CreatePostForm = ({ onCreatePost, isSubmitting }) => {
                 <p className="truncate text-sm font-semibold" data-testid="create-post-selected-song-title">
                   {selectedSong.track_title}
                 </p>
-                <p className="truncate text-xs text-zinc-300" data-testid="create-post-selected-song-artist">
+                <p className="truncate text-xs text-zinc-400" data-testid="create-post-selected-song-artist">
                   {selectedSong.artist_name}
                 </p>
-                <p className="mt-1 text-xs text-zinc-400" data-testid="create-post-selected-song-platform">
+                <p className="metadata-text mt-1 text-xs text-zinc-400" data-testid="create-post-selected-song-platform">
                   {selectedSong.platform === "apple_music" ? "Apple Music" : "Spotify"}
                 </p>
               </div>
             </div>
           ) : (
-            <p className="text-xs text-zinc-300" data-testid="create-post-no-song-selected-message">
+            <p className="text-xs text-zinc-400" data-testid="create-post-no-song-selected-message">
               Select a song first, then write your caption.
             </p>
           )}
         </div>
 
         <div>
-          <label className="mb-2 block text-xs text-zinc-300" data-testid="create-post-caption-label">
+          <label className="mb-2 block text-xs text-zinc-400" data-testid="create-post-caption-label">
             Caption
           </label>
           <Textarea
@@ -100,10 +100,10 @@ export const CreatePostForm = ({ onCreatePost, isSubmitting }) => {
             onChange={(event) => setCaption(event.target.value)}
             placeholder="Tell your friends why this track matters"
             maxLength={280}
-            className="min-h-[96px] rounded-xl border-white/10 bg-white/5 text-white"
+            className="min-h-[96px] rounded-xl border-black/10 bg-black/5 text-stone-900"
             data-testid="create-post-caption-input"
           />
-          <p className="mt-1 text-right text-xs text-zinc-400" data-testid="create-post-caption-counter">
+          <p className="metadata-text mt-1 text-right text-xs text-zinc-400" data-testid="create-post-caption-counter">
             {caption.length}/280
           </p>
         </div>

@@ -1,8 +1,11 @@
 .app-root {
     min-height: 100vh;
     position: relative;
-    background: #020202;
-    color: #fafafa;
+    background:
+        radial-gradient(circle at 15% 20%, rgba(255, 46, 138, 0.16), transparent 45%),
+        radial-gradient(circle at 78% 10%, rgba(110, 91, 138, 0.24), transparent 42%),
+        linear-gradient(165deg, #0e0d0b 0%, #14110f 60%, #1a1314 100%);
+    color: #f4ece1;
     overflow-x: clip;
 }
 
@@ -11,22 +14,43 @@
     inset: 0;
     pointer-events: none;
     z-index: 1;
-    opacity: 0.03;
+    opacity: 0.05;
     mix-blend-mode: overlay;
     background-image:
-        radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.35) 0.5px, transparent 1px),
-        radial-gradient(circle at 80% 80%, rgba(255, 255, 255, 0.28) 0.5px, transparent 1px);
+        radial-gradient(circle at 20% 20%, rgba(255, 233, 201, 0.32) 0.5px, transparent 1px),
+        radial-gradient(circle at 80% 80%, rgba(255, 215, 226, 0.24) 0.5px, transparent 1px);
     background-size: 3px 3px, 4px 4px;
 }
 
 .club-surface {
-    background: rgba(9, 9, 11, 0.8);
+    background: rgba(247, 241, 232, 0.93);
+    color: #261f1b;
     backdrop-filter: blur(18px);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(170, 127, 151, 0.28);
 }
 
 .panel-elevated {
-    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 24px 60px rgba(6, 4, 3, 0.38);
+}
+
+.club-surface .text-zinc-100,
+.club-surface .text-zinc-200,
+.club-surface .text-zinc-300 {
+    color: #2d231e;
+}
+
+.club-surface .text-zinc-400,
+.club-surface .text-zinc-500 {
+    color: #6d5a84;
+}
+
+.club-surface .bg-white\/5 {
+    background: rgba(120, 89, 108, 0.1);
+}
+
+.club-surface .bg-zinc-900,
+.club-surface .bg-\[\#09090b\]\/80 {
+    background: rgba(232, 220, 203, 0.85);
 }
 
 .equalizer {
@@ -38,7 +62,7 @@
 
 .equalizer-bar {
     width: 3px;
-    background: #ccf381;
+    background: #ff2e8a;
     border-radius: 9999px;
     animation: equalize 1.2s ease-in-out infinite;
 }
