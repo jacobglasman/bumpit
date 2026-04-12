@@ -173,3 +173,19 @@ build me a social media app called BumpIt where you can share songs with friends
   - Selected track collapses to compact selected-song card with **Change song** action.
 - QA status:
   - Testing agent report `iteration_11.json`: 7/7 requested frontend checks passed.
+
+
+## Iteration Update — Code Quality + Review Remediation Pass
+- Backend critical fixes applied:
+  - Removed hardcoded password constants from targeted backend test suites by switching to environment-driven test credential loading (`TEST_USER_PASSWORD`, optional `TEST_USER_EMAIL`).
+  - Updated flagged boolean identity assertions to direct boolean assertions in tests.
+  - Updated Spotify track filtering list-comprehension style in `server.py` as part of anti-pattern cleanup.
+- Frontend targeted cleanup applied:
+  - Extracted repeated inline Framer Motion config objects to module-level constants in `PostCard.jsx` and `BumpButton.jsx`.
+  - Replaced silent catch in `MiniPlayer.jsx` with explicit `console.warn` logging.
+  - Tightened callback dependency arrays in Feed/Profile/Discover pages and Spotify picker hook.
+- Validation:
+  - Local pytest run: `39 passed` across pagination/discover/refactor suites.
+  - Testing agent report `iteration_12.json`: backend 100% (39/39), frontend verification pass.
+- Security note:
+  - `sessionStorage` usage for app/Spotify sessions intentionally retained in this pass per explicit user decision.
