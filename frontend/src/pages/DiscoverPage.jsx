@@ -233,7 +233,7 @@ export const DiscoverPage = () => {
                     className={`min-h-10 rounded-full px-4 text-xs font-semibold ${
                       active
                         ? "bg-primary text-white hover:bg-primary/90"
-                        : "border border-black/20 bg-black/5 text-stone-800 hover:bg-black/10"
+                        : "border border-black/35 bg-stone-200 text-stone-900 hover:bg-stone-300"
                     }`}
                     data-testid={`discover-trending-window-chip-${windowItem.value}`}
                   >

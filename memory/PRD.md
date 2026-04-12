@@ -141,3 +141,19 @@ build me a social media app called BumpIt where you can share songs with friends
 - Fixed auth collage data source for Nirvana by pinning iTunes lookup `collectionId=1440783617` (Nevermind by Nirvana) in `AuthIntroPanel.jsx`.
 - Preserved collage density behavior for all other albums while ensuring Nirvana no longer resolves to tribute/compilation artwork.
 - Verified on `/auth` via screenshot and frontend testing agent: original baby-in-pool Nevermind cover is visible; layout remains stable and form is usable.
+
+
+## Iteration Update — P2 Infinite Scroll + Trending Time Filters
+- Added backend pagination endpoints with offset model (`items`, `has_more`, `next_offset`):
+  - `GET /api/feed/paginated`
+  - `GET /api/profile/{user_id}/posts/paginated`
+  - `GET /api/users/discover/paginated`
+  - `GET /api/discover/trending-tracks/paginated`
+- Updated existing APIs for compatibility and filtering support:
+  - `GET /api/profile/{user_id}` now supports `include_posts=false` for lightweight profile summary loads.
+  - `GET /api/discover/trending-tracks` now supports `window=24h|7d|all`.
+- Implemented infinite scroll on frontend (page size 20) for Feed, Profile history, Discover users, and Discover trending tracks.
+- Implemented Discover trending filter chips (`24h`, `7d`, `All-time`) based on bump timestamps in selected window, sorted by bump count descending.
+- QA status:
+  - Testing agent report `iteration_10.json`: backend 28/28 tests passed; frontend pagination/filter flows passed.
+  - Applied follow-up UI contrast fix for inactive trending chips and self-verified via screenshot.
