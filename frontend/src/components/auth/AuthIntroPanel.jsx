@@ -30,17 +30,20 @@ const ALBUM_SEARCH_TERMS = [
 ];
 
 const COLLAGE_SLOTS = [
-  { top: "6%", left: "4%", size: 118, rotate: -14, opacity: 0.52 },
-  { top: "13%", left: "23%", size: 136, rotate: 9, opacity: 0.48 },
-  { top: "7%", right: "7%", size: 126, rotate: 12, opacity: 0.46 },
-  { top: "34%", left: "6%", size: 132, rotate: -9, opacity: 0.52 },
-  { top: "30%", right: "18%", size: 148, rotate: 11, opacity: 0.5 },
-  { top: "47%", left: "24%", size: 122, rotate: -8, opacity: 0.48 },
-  { top: "56%", left: "2%", size: 146, rotate: 10, opacity: 0.46 },
-  { top: "60%", right: "8%", size: 134, rotate: -11, opacity: 0.5 },
-  { bottom: "10%", left: "29%", size: 118, rotate: 8, opacity: 0.5 },
-  { bottom: "7%", right: "29%", size: 126, rotate: -9, opacity: 0.48 },
-  { top: "43%", right: "3%", size: 112, rotate: 14, opacity: 0.44 },
+  { top: 4, left: 3, size: 9.5, rotate: -12, opacity: 0.42 },
+  { top: 4, left: 17, size: 10.2, rotate: 8, opacity: 0.42 },
+  { top: 5, left: 74, size: 10.5, rotate: 12, opacity: 0.45 },
+  { top: 19, left: 79, size: 10.8, rotate: -10, opacity: 0.46 },
+  { top: 42, left: 6, size: 11.4, rotate: -9, opacity: 0.48 },
+  { top: 30, left: 72, size: 11.6, rotate: 10, opacity: 0.5 },
+  { top: 44, left: 16, size: 10.6, rotate: 9, opacity: 0.45 },
+  { top: 46, left: 50, size: 10.9, rotate: -8, opacity: 0.47 },
+  { top: 58, left: 4, size: 11.8, rotate: 11, opacity: 0.48 },
+  { top: 61, left: 32, size: 11.2, rotate: -11, opacity: 0.5 },
+  { top: 62, left: 66, size: 11.4, rotate: 10, opacity: 0.49 },
+  { top: 77, left: 20, size: 10.4, rotate: -9, opacity: 0.46 },
+  { top: 78, left: 49, size: 10.6, rotate: 8, opacity: 0.47 },
+  { top: 77, left: 77, size: 10.2, rotate: -12, opacity: 0.44 },
 ];
 
 export const AuthIntroPanel = () => {
@@ -93,14 +96,11 @@ export const AuthIntroPanel = () => {
           return (
             <div
               key={`collage-slot-${index}`}
-              className="absolute overflow-hidden rounded-2xl border border-black/15 shadow-xl"
+              className="absolute aspect-square overflow-hidden rounded-2xl border border-black/15 shadow-xl"
               style={{
-                top: slot.top,
-                left: slot.left,
-                right: slot.right,
-                bottom: slot.bottom,
-                width: `${slot.size}px`,
-                height: `${slot.size}px`,
+                top: `${slot.top}%`,
+                left: `${slot.left}%`,
+                width: `${slot.size}%`,
                 transform: `rotate(${slot.rotate}deg)`,
                 opacity: slot.opacity,
               }}
