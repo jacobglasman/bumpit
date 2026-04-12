@@ -12,7 +12,6 @@ const CREATE_POST_MOTION = {
 };
 
 export const CreatePostForm = ({ onCreatePost, isSubmitting }) => {
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [selectedSong, setSelectedSong] = useState(null);
   const [caption, setCaption] = useState("");
   const postDisabled = isSubmitting || !selectedSong;
@@ -43,23 +42,16 @@ export const CreatePostForm = ({ onCreatePost, isSubmitting }) => {
             Share a song
           </h2>
           <p className="text-xs text-zinc-400" data-testid="create-post-subheading">
-            Pick directly from Apple Music or Spotify app popup
+            Pick service, search, select, caption, and post.
           </p>
         </div>
       </div>
 
       <form className="space-y-4" onSubmit={handleSubmit} data-testid="create-post-form">
         <div className="space-y-3">
-          <Button
-            type="button"
-            onClick={() => setPickerOpen(true)}
-            className="min-h-11 w-full rounded-full bg-secondary text-white hover:bg-secondary/90"
-            data-testid="create-post-open-picker-button"
-          >
-            {selectedSong ? "Change selected song" : "Open app picker"}
-          </Button>
-
-          {selectedSong ? (
+          {!selectedSong ? (
+            <SongPickerDialog onSongPicked={setSelectedSong} />
+          ) : (
             <div
               className="grid grid-cols-12 items-center gap-3 rounded-2xl border border-black/10 bg-black/5 p-3"
               data-testid="create-post-selected-song-card"
@@ -82,12 +74,16 @@ export const CreatePostForm = ({ onCreatePost, isSubmitting }) => {
                 <p className="metadata-text mt-1 text-xs text-zinc-400" data-testid="create-post-selected-song-platform">
                   {selectedSong.platform === "apple_music" ? "Apple Music" : "Spotify"}
                 </p>
+                <Button
+                  type="button"
+                  onClick={() => setSelectedSong(null)}
+                  className="mt-2 min-h-11 rounded-full border border-black/20 bg-black/5 px-3 text-xs font-semibold text-stone-800 hover:bg-black/10"
+                  data-testid="create-post-change-song-button"
+                >
+                  Change song
+                </Button>
               </div>
             </div>
-          ) : (
-            <p className="text-xs text-zinc-400" data-testid="create-post-no-song-selected-message">
-              Select a song first, then write your caption.
-            </p>
           )}
         </div>
 
@@ -98,7 +94,7 @@ export const CreatePostForm = ({ onCreatePost, isSubmitting }) => {
           <Textarea
             value={caption}
             onChange={(event) => setCaption(event.target.value)}
-            placeholder="Tell your friends why this track matters"
+            placeholder="Say something about it."
             maxLength={280}
             className="min-h-[96px] rounded-xl border-black/10 bg-black/5 text-stone-900"
             data-testid="create-post-caption-input"
@@ -121,12 +117,6 @@ export const CreatePostForm = ({ onCreatePost, isSubmitting }) => {
           {isSubmitting ? "Posting track..." : "Post to feed"}
         </Button>
       </form>
-
-      <SongPickerDialog
-        open={pickerOpen}
-        onOpenChange={setPickerOpen}
-        onSongPicked={setSelectedSong}
-      />
     </motion.section>
   );
 };

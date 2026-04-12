@@ -1,4 +1,4 @@
-import { CheckCircle2, Loader2, Search } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -13,28 +13,10 @@ export const SpotifyPickerPanel = ({
   searchSpotifySongs,
   spotifyResults,
   pickSong,
-  spotifyNowPlayingLoading,
-  spotifyNowPlaying,
-  spotifyNowPlayingMessage,
-  fetchSpotifyNowPlaying,
 }) => {
   return (
     <section className="space-y-4" data-testid="song-picker-spotify-panel">
-      <div className="rounded-2xl border border-white/10 bg-white/5 p-3" data-testid="song-picker-spotify-status-card">
-        <p className="text-sm text-zinc-200" data-testid="song-picker-spotify-status-text">
-          {spotifyConnected ? "Spotify connected" : "Spotify not connected"}
-        </p>
-      </div>
-
-      {spotifyConnected ? (
-        <div
-          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-4 py-2 text-sm font-semibold text-emerald-300"
-          data-testid="song-picker-spotify-connected-indicator"
-        >
-          <CheckCircle2 className="h-4 w-4" />
-          Connected
-        </div>
-      ) : (
+      {!spotifyConnected ? (
         <Button
           type="button"
           onClick={connectSpotify}
@@ -51,51 +33,7 @@ export const SpotifyPickerPanel = ({
             "Connect Spotify"
           )}
         </Button>
-      )}
-
-      {spotifyConnected && (
-        <div
-          className="space-y-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4"
-          data-testid="song-picker-spotify-now-playing-banner"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs uppercase tracking-[0.16em] text-emerald-200" data-testid="song-picker-spotify-now-playing-kicker">
-              Spotify quick post
-            </p>
-            <button
-              type="button"
-              onClick={fetchSpotifyNowPlaying}
-              className="min-h-11 rounded-full border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200 transition-colors hover:bg-emerald-500/20"
-              data-testid="song-picker-spotify-now-playing-refresh-button"
-            >
-              Refresh
-            </button>
-          </div>
-
-          {spotifyNowPlayingLoading ? (
-            <p className="text-sm text-emerald-100" data-testid="song-picker-spotify-now-playing-loading">
-              Checking your currently playing track...
-            </p>
-          ) : null}
-
-          {!spotifyNowPlayingLoading && spotifyNowPlaying ? (
-            <button
-              type="button"
-              onClick={() => pickSong(spotifyNowPlaying)}
-              className="min-h-11 w-full rounded-xl border border-emerald-400/40 bg-emerald-500/20 px-4 py-3 text-left text-sm font-semibold text-emerald-100 transition-colors hover:bg-emerald-500/30"
-              data-testid="song-picker-spotify-now-playing-use-button"
-            >
-              🎵 Now Playing: {spotifyNowPlaying.track_title} — Post this?
-            </button>
-          ) : null}
-
-          {!spotifyNowPlayingLoading && !spotifyNowPlaying ? (
-            <p className="text-sm text-emerald-100/90" data-testid="song-picker-spotify-now-playing-empty-message">
-              {spotifyNowPlayingMessage || "Start playing a song on Spotify, then refresh to post it instantly."}
-            </p>
-          ) : null}
-        </div>
-      )}
+      ) : null}
 
       {!spotifyConfig?.configured && (
         <p className="text-xs text-zinc-300" data-testid="song-picker-spotify-config-warning">
@@ -112,6 +50,7 @@ export const SpotifyPickerPanel = ({
             value={spotifyQuery}
             onChange={(event) => setSpotifyQuery(event.target.value)}
             placeholder="Search in Spotify"
+            disabled={!spotifyConnected}
             className="h-12 rounded-xl border-white/10 bg-white/5 text-white"
             data-testid="song-picker-spotify-search-input"
           />

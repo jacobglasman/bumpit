@@ -63,16 +63,13 @@ const waitForSpotifyPopupResult = ({ popup, oauthState, redirectOrigin }) => {
   });
 };
 
-export const useSpotifyPicker = ({ open, activeTab }) => {
+export const useSpotifyPicker = ({ open }) => {
   const [spotifyConfig, setSpotifyConfig] = useState(null);
   const [spotifyLoading, setSpotifyLoading] = useState(false);
   const [spotifyQuery, setSpotifyQuery] = useState("");
   const [spotifyResults, setSpotifyResults] = useState([]);
   const [spotifyError, setSpotifyError] = useState("");
   const [spotifySession, setSpotifySession] = useState(readSpotifySession());
-  const [spotifyNowPlaying, setSpotifyNowPlaying] = useState(null);
-  const [spotifyNowPlayingLoading, setSpotifyNowPlayingLoading] = useState(false);
-  const [spotifyNowPlayingMessage, setSpotifyNowPlayingMessage] = useState("");
 
   const spotifyConnected = useMemo(() => Boolean(spotifySession?.access_token), [spotifySession]);
 
@@ -118,42 +115,6 @@ export const useSpotifyPicker = ({ open, activeTab }) => {
     }
     return refreshSpotifyAccessToken();
   }, [spotifySession, refreshSpotifyAccessToken]);
-
-  const fetchSpotifyNowPlaying = useCallback(async () => {
-    if (!spotifyConnected) return;
-
-    setSpotifyNowPlayingLoading(true);
-    setSpotifyNowPlayingMessage("");
-    try {
-      const accessToken = await getValidSpotifyToken();
-      if (!accessToken) {
-        throw new Error("Spotify session expired. Connect again.");
-      }
-
-      const { data } = await apiClient.get("/integrations/spotify/now-playing", {
-        headers: { "X-Spotify-Access-Token": accessToken },
-      });
-
-      if (data.has_track && data.track) {
-        setSpotifyNowPlaying(data.track);
-        setSpotifyNowPlayingMessage("");
-      } else {
-        setSpotifyNowPlaying(null);
-        setSpotifyNowPlayingMessage(data.message || "No track currently playing.");
-      }
-    } catch (error) {
-      const detail = error?.response?.data?.detail || error?.message || "Could not fetch now playing track.";
-      setSpotifyNowPlaying(null);
-      setSpotifyNowPlayingMessage(detail);
-    } finally {
-      setSpotifyNowPlayingLoading(false);
-    }
-  }, [spotifyConnected, getValidSpotifyToken]);
-
-  useEffect(() => {
-    if (!open || activeTab !== "spotify" || !spotifyConnected) return;
-    fetchSpotifyNowPlaying();
-  }, [open, activeTab, spotifyConnected, fetchSpotifyNowPlaying]);
 
   const connectSpotify = useCallback(async () => {
     setSpotifyLoading(true);
@@ -241,11 +202,7 @@ export const useSpotifyPicker = ({ open, activeTab }) => {
     spotifyResults,
     spotifyError,
     spotifyConnected,
-    spotifyNowPlaying,
-    spotifyNowPlayingLoading,
-    spotifyNowPlayingMessage,
     connectSpotify,
     searchSpotifySongs,
-    fetchSpotifyNowPlaying,
   };
 };
