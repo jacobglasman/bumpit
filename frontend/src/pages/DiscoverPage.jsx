@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink, Flame, Search } from "lucide-react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -14,6 +14,13 @@ const DISCOVER_HEADER_MOTION = {
   transition: { duration: 0.3 },
 };
 
+const PAGE_SIZE = 20;
+const TRENDING_WINDOWS = [
+  { value: "24h", label: "24h" },
+  { value: "7d", label: "7d" },
+  { value: "all", label: "All-time" },
+];
+
 const resolveAvatarUrl = (avatarUrl = "") => {
   if (!avatarUrl) return "";
   if (avatarUrl.includes("api.dicebear.com")) return "";
@@ -24,15 +31,29 @@ export const DiscoverPage = () => {
   const [query, setQuery] = useState("");
   const [users, setUsers] = useState([]);
   const [loadingUsers, setLoadingUsers] = useState(true);
+  const [loadingUsersMore, setLoadingUsersMore] = useState(false);
+  const [usersHasMore, setUsersHasMore] = useState(true);
+  const [usersOffset, setUsersOffset] = useState(0);
   const [trendingTracks, setTrendingTracks] = useState([]);
   const [loadingTrending, setLoadingTrending] = useState(true);
+  const [loadingTrendingMore, setLoadingTrendingMore] = useState(false);
+  const [trendingHasMore, setTrendingHasMore] = useState(true);
+  const [trendingOffset, setTrendingOffset] = useState(0);
+  const [trendingWindow, setTrendingWindow] = useState("24h");
   const [busyUserId, setBusyUserId] = useState("");
+  const usersLoadMoreRef = useRef(null);
+  const trendingLoadMoreRef = useRef(null);
 
-  const fetchTrendingTracks = useCallback(async () => {
+  const fetchTrendingFirstPage = useCallback(async (windowValue) => {
     setLoadingTrending(true);
     try {
-      const { data } = await apiClient.get("/discover/trending-tracks", { params: { limit: 9 } });
-      setTrendingTracks(data);
+      const { data } = await apiClient.get("/discover/trending-tracks/paginated", {
+        params: { limit: PAGE_SIZE, offset: 0, window: windowValue },
+      });
+      const items = data?.items || [];
+      setTrendingTracks(items);
+      setTrendingHasMore(Boolean(data?.has_more));
+      setTrendingOffset(data?.next_offset ?? items.length);
     } catch (error) {
       toast.error(error?.response?.data?.detail || "Could not load trending tracks.");
     } finally {
@@ -40,29 +61,104 @@ export const DiscoverPage = () => {
     }
   }, []);
 
-  const fetchDiscoverUsers = useCallback(async () => {
+  const fetchTrendingMore = useCallback(async () => {
+    if (loadingTrending || loadingTrendingMore || !trendingHasMore) return;
+    setLoadingTrendingMore(true);
+    try {
+      const { data } = await apiClient.get("/discover/trending-tracks/paginated", {
+        params: { limit: PAGE_SIZE, offset: trendingOffset, window: trendingWindow },
+      });
+      const items = data?.items || [];
+      setTrendingTracks((prev) => [...prev, ...items]);
+      setTrendingHasMore(Boolean(data?.has_more));
+      setTrendingOffset(data?.next_offset ?? trendingOffset + items.length);
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || "Could not load more trending tracks.");
+    } finally {
+      setLoadingTrendingMore(false);
+    }
+  }, [loadingTrending, loadingTrendingMore, trendingHasMore, trendingOffset, trendingWindow]);
+
+  const fetchUsersFirstPage = useCallback(async (searchValue) => {
     setLoadingUsers(true);
     try {
-      const { data } = await apiClient.get("/users/discover", { params: { q: query } });
-      setUsers(data);
+      const { data } = await apiClient.get("/users/discover/paginated", {
+        params: { q: searchValue, limit: PAGE_SIZE, offset: 0 },
+      });
+      const items = data?.items || [];
+      setUsers(items);
+      setUsersHasMore(Boolean(data?.has_more));
+      setUsersOffset(data?.next_offset ?? items.length);
     } catch (error) {
       toast.error(error?.response?.data?.detail || "Could not load users.");
     } finally {
       setLoadingUsers(false);
     }
-  }, [query]);
+  }, []);
+
+  const fetchUsersMore = useCallback(async () => {
+    if (loadingUsers || loadingUsersMore || !usersHasMore) return;
+    setLoadingUsersMore(true);
+    try {
+      const { data } = await apiClient.get("/users/discover/paginated", {
+        params: { q: query, limit: PAGE_SIZE, offset: usersOffset },
+      });
+      const items = data?.items || [];
+      setUsers((prev) => [...prev, ...items]);
+      setUsersHasMore(Boolean(data?.has_more));
+      setUsersOffset(data?.next_offset ?? usersOffset + items.length);
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || "Could not load more users.");
+    } finally {
+      setLoadingUsersMore(false);
+    }
+  }, [loadingUsers, loadingUsersMore, usersHasMore, usersOffset, query]);
 
   useEffect(() => {
-    fetchTrendingTracks();
-  }, [fetchTrendingTracks]);
+    fetchTrendingFirstPage(trendingWindow);
+  }, [fetchTrendingFirstPage, trendingWindow]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      fetchDiscoverUsers();
+      fetchUsersFirstPage(query);
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [fetchDiscoverUsers]);
+  }, [fetchUsersFirstPage, query]);
+
+  useEffect(() => {
+    const target = usersLoadMoreRef.current;
+    if (!target || !usersHasMore) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          fetchUsersMore();
+        }
+      },
+      { root: null, rootMargin: "200px 0px", threshold: 0.1 },
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [fetchUsersMore, usersHasMore, users.length]);
+
+  useEffect(() => {
+    const target = trendingLoadMoreRef.current;
+    if (!target || !trendingHasMore) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          fetchTrendingMore();
+        }
+      },
+      { root: null, rootMargin: "200px 0px", threshold: 0.1 },
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [fetchTrendingMore, trendingHasMore, trendingTracks.length]);
 
   const toggleFollow = async (user) => {
     setBusyUserId(user.id);
@@ -114,14 +210,39 @@ export const DiscoverPage = () => {
       </motion.header>
 
       <section className="space-y-4" data-testid="discover-trending-section">
-        <div className="flex items-center justify-between" data-testid="discover-trending-header">
+        <div className="flex flex-wrap items-center justify-between gap-3" data-testid="discover-trending-header">
           <h2 className="font-display text-2xl font-bold" data-testid="discover-trending-heading">
             Trending tracks
           </h2>
-          <span className="metadata-text inline-flex items-center gap-1 rounded-full border border-black/10 bg-black/5 px-3 py-1 text-xs text-zinc-500" data-testid="discover-trending-chip">
-            <Flame className="h-3.5 w-3.5" />
-            Most bumped
-          </span>
+          <div className="flex flex-wrap items-center gap-2" data-testid="discover-trending-filter-wrap">
+            <span
+              className="metadata-text inline-flex items-center gap-1 rounded-full border border-black/10 bg-black/5 px-3 py-1 text-xs text-zinc-500"
+              data-testid="discover-trending-chip"
+            >
+              <Flame className="h-3.5 w-3.5" />
+              Most bumped
+            </span>
+            <div className="flex flex-wrap gap-2" data-testid="discover-trending-window-chips">
+              {TRENDING_WINDOWS.map((windowItem) => {
+                const active = trendingWindow === windowItem.value;
+                return (
+                  <Button
+                    key={windowItem.value}
+                    type="button"
+                    onClick={() => setTrendingWindow(windowItem.value)}
+                    className={`min-h-10 rounded-full px-4 text-xs font-semibold ${
+                      active
+                        ? "bg-primary text-white hover:bg-primary/90"
+                        : "border border-black/20 bg-black/5 text-stone-800 hover:bg-black/10"
+                    }`}
+                    data-testid={`discover-trending-window-chip-${windowItem.value}`}
+                  >
+                    {windowItem.label}
+                  </Button>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
         {loadingTrending ? (
@@ -178,6 +299,20 @@ export const DiscoverPage = () => {
             </article>
           ))}
         </div>
+
+        {loadingTrendingMore ? (
+          <p className="text-sm text-zinc-400" data-testid="discover-trending-loading-more-state">
+            Loading more trending tracks...
+          </p>
+        ) : null}
+
+        {!trendingHasMore && trendingTracks.length > 0 ? (
+          <p className="text-xs text-zinc-500" data-testid="discover-trending-end-state">
+            End of trending list.
+          </p>
+        ) : null}
+
+        <div ref={trendingLoadMoreRef} className="h-2 w-full" data-testid="discover-trending-load-more-sentinel" />
       </section>
 
       <section className="space-y-4" data-testid="discover-people-section">
@@ -261,6 +396,20 @@ export const DiscoverPage = () => {
             </div>
           </div>
           ))}
+
+          {loadingUsersMore ? (
+            <p className="text-sm text-zinc-400" data-testid="discover-users-loading-more-state">
+              Loading more profiles...
+            </p>
+          ) : null}
+
+          {!usersHasMore && users.length > 0 ? (
+            <p className="text-xs text-zinc-500" data-testid="discover-users-end-state">
+              No more users to show.
+            </p>
+          ) : null}
+
+          <div ref={usersLoadMoreRef} className="h-2 w-full" data-testid="discover-users-load-more-sentinel" />
         </section>
       </section>
     </section>

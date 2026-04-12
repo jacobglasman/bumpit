@@ -64,6 +64,28 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def sanitize_page_size(limit: int, *, default: int = 20, max_limit: int = 50) -> int:
+    if limit <= 0:
+        return default
+    return min(limit, max_limit)
+
+
+def sanitize_offset(offset: int) -> int:
+    return max(offset, 0)
+
+
+def trending_window_threshold(window: str) -> Optional[str]:
+    normalized = window.strip().lower()
+    now = datetime.now(timezone.utc)
+    if normalized in {"all", "all-time", "all_time"}:
+        return None
+    if normalized == "24h":
+        return (now - timedelta(hours=24)).isoformat()
+    if normalized == "7d":
+        return (now - timedelta(days=7)).isoformat()
+    raise HTTPException(status_code=400, detail="Invalid trending window. Use 24h, 7d, or all")
+
+
 def create_access_token(user_id: str) -> str:
     expires_at = datetime.now(timezone.utc) + timedelta(days=TOKEN_EXPIRY_DAYS)
     payload = {"sub": user_id, "exp": expires_at}
@@ -435,6 +457,24 @@ class ProfileResponse(BaseModel):
     posts: List[PostResponse]
 
 
+class PaginatedPostsResponse(BaseModel):
+    items: List[PostResponse]
+    next_offset: Optional[int] = None
+    has_more: bool
+
+
+class PaginatedUsersResponse(BaseModel):
+    items: List[FollowUserResponse]
+    next_offset: Optional[int] = None
+    has_more: bool
+
+
+class PaginatedTrendingTracksResponse(BaseModel):
+    items: List[TrendingTrackResponse]
+    next_offset: Optional[int] = None
+    has_more: bool
+
+
 @app.on_event("startup")
 async def setup_indexes() -> None:
     await db.users.create_index([("email", ASCENDING)], unique=True)
@@ -647,6 +687,38 @@ async def build_post_responses(posts: List[Dict], viewer_user_id: str) -> List[P
         )
 
     return response
+
+
+async def build_discover_user_responses(users: List[Dict[str, Any]], viewer_user_id: str) -> List[FollowUserResponse]:
+    if not users:
+        return []
+
+    user_ids = [user["id"] for user in users]
+    following_docs = await db.follows.find(
+        {"follower_id": viewer_user_id, "following_id": {"$in": user_ids}},
+        {"_id": 0, "following_id": 1},
+    ).to_list(2000)
+    following_ids = {doc["following_id"] for doc in following_docs}
+
+    follower_count_docs = await db.follows.aggregate(
+        [
+            {"$match": {"following_id": {"$in": user_ids}}},
+            {"$group": {"_id": "$following_id", "count": {"$sum": 1}}},
+        ]
+    ).to_list(2000)
+    follower_count_map = {entry["_id"]: entry["count"] for entry in follower_count_docs}
+
+    return [
+        FollowUserResponse(
+            id=user["id"],
+            username=user["username"],
+            bio=user.get("bio", ""),
+            avatar_url=user.get("avatar_url", safe_avatar(user["username"])),
+            follower_count=follower_count_map.get(user["id"], 0),
+            is_following=user["id"] in following_ids,
+        )
+        for user in users
+    ]
 
 
 def create_post_document(author_id: str, metadata: Dict[str, Optional[str]], caption: str) -> Dict[str, Optional[str]]:
@@ -1166,6 +1238,37 @@ async def get_feed(
     return await build_post_responses(posts, current_user.id)
 
 
+@api_router.get("/feed/paginated", response_model=PaginatedPostsResponse)
+async def get_feed_paginated(
+    limit: int = 20,
+    offset: int = 0,
+    current_user: UserPublic = Depends(get_current_user),
+) -> PaginatedPostsResponse:
+    safe_limit = sanitize_page_size(limit, default=20, max_limit=50)
+    safe_offset = sanitize_offset(offset)
+
+    follow_docs = await db.follows.find(
+        {"follower_id": current_user.id},
+        {"_id": 0, "following_id": 1},
+    ).to_list(2000)
+    author_ids = [current_user.id, *[doc["following_id"] for doc in follow_docs]]
+
+    raw_posts = await db.posts.find(
+        {"author_id": {"$in": author_ids}},
+        {"_id": 0},
+    ).sort("created_at", DESCENDING).skip(safe_offset).limit(safe_limit + 1).to_list(safe_limit + 1)
+
+    has_more = len(raw_posts) > safe_limit
+    page_posts = raw_posts[:safe_limit]
+    items = await build_post_responses(page_posts, current_user.id)
+
+    return PaginatedPostsResponse(
+        items=items,
+        has_more=has_more,
+        next_offset=safe_offset + safe_limit if has_more else None,
+    )
+
+
 @api_router.get("/users/discover", response_model=List[FollowUserResponse])
 async def discover_users(
     q: str = "",
@@ -1181,55 +1284,69 @@ async def discover_users(
     users = await db.users.find(
         lookup,
         {"_id": 0, "password_hash": 0, "username_key": 0, "email": 0},
-    ).limit(30).to_list(30)
-    if not users:
-        return []
+    ).sort("username_key", ASCENDING).limit(30).to_list(30)
+    return await build_discover_user_responses(users, current_user.id)
 
-    user_ids = [user["id"] for user in users]
-    following_docs = await db.follows.find(
-        {"follower_id": current_user.id, "following_id": {"$in": user_ids}},
-        {"_id": 0, "following_id": 1},
-    ).to_list(1000)
-    following_ids = {doc["following_id"] for doc in following_docs}
 
-    follower_count_docs = await db.follows.aggregate(
-        [
-            {"$match": {"following_id": {"$in": user_ids}}},
-            {"$group": {"_id": "$following_id", "count": {"$sum": 1}}},
+@api_router.get("/users/discover/paginated", response_model=PaginatedUsersResponse)
+async def discover_users_paginated(
+    q: str = "",
+    limit: int = 20,
+    offset: int = 0,
+    current_user: UserPublic = Depends(get_current_user),
+) -> PaginatedUsersResponse:
+    safe_limit = sanitize_page_size(limit, default=20, max_limit=50)
+    safe_offset = sanitize_offset(offset)
+
+    lookup: Dict[str, Any] = {"id": {"$ne": current_user.id}}
+    if q.strip():
+        lookup["$or"] = [
+            {"username": {"$regex": q.strip(), "$options": "i"}},
+            {"bio": {"$regex": q.strip(), "$options": "i"}},
         ]
-    ).to_list(1000)
-    follower_count_map = {entry["_id"]: entry["count"] for entry in follower_count_docs}
 
-    response: List[FollowUserResponse] = []
-    for user in users:
-        response.append(
-            FollowUserResponse(
-                id=user["id"],
-                username=user["username"],
-                bio=user.get("bio", ""),
-                avatar_url=user.get("avatar_url", safe_avatar(user["username"])),
-                follower_count=follower_count_map.get(user["id"], 0),
-                is_following=user["id"] in following_ids,
-            )
-        )
-    return response
+    users = await db.users.find(
+        lookup,
+        {"_id": 0, "password_hash": 0, "username_key": 0, "email": 0},
+    ).sort("username_key", ASCENDING).skip(safe_offset).limit(safe_limit + 1).to_list(safe_limit + 1)
+
+    has_more = len(users) > safe_limit
+    page_users = users[:safe_limit]
+    items = await build_discover_user_responses(page_users, current_user.id)
+
+    return PaginatedUsersResponse(
+        items=items,
+        has_more=has_more,
+        next_offset=safe_offset + safe_limit if has_more else None,
+    )
 
 
 @api_router.get("/discover/trending-tracks", response_model=List[TrendingTrackResponse])
 async def discover_trending_tracks(
     limit: int = 12,
+    window: str = "all",
     current_user: UserPublic = Depends(get_current_user),
 ) -> List[TrendingTrackResponse]:
     _ = current_user
     safe_limit = max(1, min(limit, 30))
+    threshold = trending_window_threshold(window)
 
-    bump_groups = await db.bumps.aggregate(
+    match_stage: Dict[str, Any] = {}
+    if threshold:
+        match_stage = {"created_at": {"$gte": threshold}}
+
+    pipeline: List[Dict[str, Any]] = []
+    if match_stage:
+        pipeline.append({"$match": match_stage})
+    pipeline.extend(
         [
             {"$group": {"_id": "$post_id", "bump_count": {"$sum": 1}}},
             {"$sort": {"bump_count": -1}},
             {"$limit": safe_limit},
         ]
-    ).to_list(safe_limit)
+    )
+
+    bump_groups = await db.bumps.aggregate(pipeline).to_list(safe_limit)
 
     if not bump_groups:
         return []
@@ -1284,6 +1401,97 @@ async def discover_trending_tracks(
         )
 
     return trending
+
+
+@api_router.get("/discover/trending-tracks/paginated", response_model=PaginatedTrendingTracksResponse)
+async def discover_trending_tracks_paginated(
+    limit: int = 20,
+    offset: int = 0,
+    window: str = "all",
+    current_user: UserPublic = Depends(get_current_user),
+) -> PaginatedTrendingTracksResponse:
+    _ = current_user
+    safe_limit = sanitize_page_size(limit, default=20, max_limit=50)
+    safe_offset = sanitize_offset(offset)
+    threshold = trending_window_threshold(window)
+
+    match_stage: Dict[str, Any] = {}
+    if threshold:
+        match_stage = {"created_at": {"$gte": threshold}}
+
+    pipeline: List[Dict[str, Any]] = []
+    if match_stage:
+        pipeline.append({"$match": match_stage})
+    pipeline.extend(
+        [
+            {"$group": {"_id": "$post_id", "bump_count": {"$sum": 1}}},
+            {"$sort": {"bump_count": -1}},
+            {"$skip": safe_offset},
+            {"$limit": safe_limit + 1},
+        ]
+    )
+
+    bump_groups = await db.bumps.aggregate(pipeline).to_list(safe_limit + 1)
+    has_more = len(bump_groups) > safe_limit
+    page_groups = bump_groups[:safe_limit]
+
+    if not page_groups:
+        return PaginatedTrendingTracksResponse(items=[], has_more=False, next_offset=None)
+
+    post_ids = [entry.get("_id") for entry in page_groups if entry.get("_id")]
+    posts = await db.posts.find(
+        {"id": {"$in": post_ids}},
+        {
+            "_id": 0,
+            "id": 1,
+            "track_title": 1,
+            "artist_name": 1,
+            "artwork_url": 1,
+            "platform": 1,
+            "song_url": 1,
+            "author_id": 1,
+        },
+    ).to_list(len(post_ids))
+    post_map = {post["id"]: post for post in posts}
+
+    author_ids = sorted({post["author_id"] for post in posts})
+    authors = await db.users.find(
+        {"id": {"$in": author_ids}},
+        {"_id": 0, "id": 1, "username": 1, "avatar_url": 1},
+    ).to_list(len(author_ids) or 1)
+    author_map = {author["id"]: author for author in authors}
+
+    items: List[TrendingTrackResponse] = []
+    for entry in page_groups:
+        post_id = entry.get("_id")
+        bump_count = int(entry.get("bump_count", 0))
+        post = post_map.get(post_id)
+        if not post:
+            continue
+
+        author = author_map.get(
+            post["author_id"],
+            {"id": post["author_id"], "username": "Unknown", "avatar_url": safe_avatar("Unknown")},
+        )
+
+        items.append(
+            TrendingTrackResponse(
+                post_id=post["id"],
+                track_title=post.get("track_title", "Untitled Track"),
+                artist_name=post.get("artist_name", "Unknown Artist"),
+                artwork_url=post.get("artwork_url"),
+                bump_count=bump_count,
+                platform=post.get("platform", "spotify"),
+                song_url=post.get("song_url", ""),
+                author=AuthorSummary(**author),
+            )
+        )
+
+    return PaginatedTrendingTracksResponse(
+        items=items,
+        has_more=has_more,
+        next_offset=safe_offset + safe_limit if has_more else None,
+    )
 
 
 @api_router.post("/users/{user_id}/follow", response_model=FollowActionResponse)
@@ -1345,7 +1553,11 @@ async def bump_post(post_id: str, current_user: UserPublic = Depends(get_current
 
 
 @api_router.get("/profile/{user_id}", response_model=ProfileResponse)
-async def get_profile(user_id: str, current_user: UserPublic = Depends(get_current_user)) -> ProfileResponse:
+async def get_profile(
+    user_id: str,
+    include_posts: bool = True,
+    current_user: UserPublic = Depends(get_current_user),
+) -> ProfileResponse:
     target_user_id = current_user.id if user_id == "me" else user_id
 
     user_doc = await db.users.find_one(
@@ -1355,12 +1567,14 @@ async def get_profile(user_id: str, current_user: UserPublic = Depends(get_curre
     if not user_doc:
         raise HTTPException(status_code=404, detail="User not found")
 
-    raw_posts = await db.posts.find(
-        {"author_id": target_user_id},
-        {"_id": 0},
-    ).sort("created_at", DESCENDING).to_list(200)
+    posts: List[PostResponse] = []
+    if include_posts:
+        raw_posts = await db.posts.find(
+            {"author_id": target_user_id},
+            {"_id": 0},
+        ).sort("created_at", DESCENDING).to_list(200)
+        posts = await build_post_responses(raw_posts, current_user.id)
 
-    posts = await build_post_responses(raw_posts, current_user.id)
     stats = await get_user_stats(target_user_id)
 
     is_following = False
@@ -1376,6 +1590,37 @@ async def get_profile(user_id: str, current_user: UserPublic = Depends(get_curre
         stats=stats,
         is_following=is_following,
         posts=posts,
+    )
+
+
+@api_router.get("/profile/{user_id}/posts/paginated", response_model=PaginatedPostsResponse)
+async def get_profile_posts_paginated(
+    user_id: str,
+    limit: int = 20,
+    offset: int = 0,
+    current_user: UserPublic = Depends(get_current_user),
+) -> PaginatedPostsResponse:
+    target_user_id = current_user.id if user_id == "me" else user_id
+    exists = await db.users.find_one({"id": target_user_id}, {"_id": 0, "id": 1})
+    if not exists:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    safe_limit = sanitize_page_size(limit, default=20, max_limit=50)
+    safe_offset = sanitize_offset(offset)
+
+    raw_posts = await db.posts.find(
+        {"author_id": target_user_id},
+        {"_id": 0},
+    ).sort("created_at", DESCENDING).skip(safe_offset).limit(safe_limit + 1).to_list(safe_limit + 1)
+
+    has_more = len(raw_posts) > safe_limit
+    page_posts = raw_posts[:safe_limit]
+    items = await build_post_responses(page_posts, current_user.id)
+
+    return PaginatedPostsResponse(
+        items=items,
+        has_more=has_more,
+        next_offset=safe_offset + safe_limit if has_more else None,
     )
 
 

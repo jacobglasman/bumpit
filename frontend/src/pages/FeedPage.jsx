@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Plus } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -21,26 +21,73 @@ const FEED_HEADER_MOTION = {
   transition: { duration: 0.3 },
 };
 
+const PAGE_SIZE = 20;
+
 export const FeedPage = ({ user, onPlayPreview }) => {
   const [posts, setPosts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loadingInitial, setLoadingInitial] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [nextOffset, setNextOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(true);
   const [creatingPost, setCreatingPost] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
+  const loadMoreRef = useRef(null);
+
+  const loadInitialFeed = useCallback(async () => {
+    setLoadingInitial(true);
+    try {
+      const { data } = await apiClient.get("/feed/paginated", {
+        params: { limit: PAGE_SIZE, offset: 0 },
+      });
+      const items = data?.items || [];
+      setPosts(items);
+      setHasMore(Boolean(data?.has_more));
+      setNextOffset(data?.next_offset ?? items.length);
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || "Could not load your feed.");
+    } finally {
+      setLoadingInitial(false);
+    }
+  }, []);
+
+  const loadMoreFeed = useCallback(async () => {
+    if (loadingInitial || loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      const { data } = await apiClient.get("/feed/paginated", {
+        params: { limit: PAGE_SIZE, offset: nextOffset },
+      });
+      const items = data?.items || [];
+      setPosts((prev) => [...prev, ...items]);
+      setHasMore(Boolean(data?.has_more));
+      setNextOffset(data?.next_offset ?? nextOffset + items.length);
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || "Could not load more posts.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [hasMore, loadingInitial, loadingMore, nextOffset]);
 
   useEffect(() => {
-    const fetchFeed = async () => {
-      setLoading(true);
-      try {
-        const { data } = await apiClient.get("/feed");
-        setPosts(data);
-      } catch (error) {
-        toast.error(error?.response?.data?.detail || "Could not load your feed.");
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchFeed();
-  }, []);
+    loadInitialFeed();
+  }, [loadInitialFeed]);
+
+  useEffect(() => {
+    const target = loadMoreRef.current;
+    if (!target || !hasMore) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          loadMoreFeed();
+        }
+      },
+      { root: null, rootMargin: "180px 0px", threshold: 0.1 },
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasMore, loadMoreFeed, posts.length]);
 
   const handleCreatePost = async ({ selectedSong, caption }) => {
     setCreatingPost(true);
@@ -58,6 +105,7 @@ export const FeedPage = ({ user, onPlayPreview }) => {
         caption,
       });
       setPosts((prev) => [data, ...prev]);
+      setNextOffset((prev) => prev + 1);
       toast.success("Track posted to your feed.");
       setComposerOpen(false);
       return true;
@@ -104,13 +152,13 @@ export const FeedPage = ({ user, onPlayPreview }) => {
       </motion.header>
 
       <section className="space-y-4" data-testid="feed-posts-list-section">
-        {loading ? (
+        {loadingInitial ? (
           <p className="text-sm text-zinc-300" data-testid="feed-loading-state">
             Loading feed...
           </p>
         ) : null}
 
-        {!loading && posts.length === 0 ? (
+        {!loadingInitial && posts.length === 0 ? (
           <div className="club-surface rounded-3xl border border-white/10 p-6" data-testid="feed-empty-state">
             <p className="text-sm text-zinc-200" data-testid="feed-empty-state-message">
               No posts yet. Follow users and share your first track.
@@ -135,6 +183,20 @@ export const FeedPage = ({ user, onPlayPreview }) => {
             onPlayPreview={onPlayPreview}
           />
         ))}
+
+        {loadingMore ? (
+          <p className="text-sm text-zinc-300" data-testid="feed-loading-more-state">
+            Loading more tracks...
+          </p>
+        ) : null}
+
+        {!hasMore && posts.length > 0 ? (
+          <p className="text-xs text-zinc-500" data-testid="feed-pagination-end-state">
+            You’re all caught up.
+          </p>
+        ) : null}
+
+        <div ref={loadMoreRef} className="h-2 w-full" data-testid="feed-load-more-sentinel" />
       </section>
 
       <Button
