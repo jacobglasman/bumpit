@@ -39,6 +39,12 @@ const ProtectedRoute = ({ token, children }) => {
   return children;
 };
 
+const withAutoplayEmbed = (embedUrl) => {
+  if (!embedUrl) return embedUrl;
+  if (embedUrl.includes("autoplay=1")) return embedUrl;
+  return `${embedUrl}${embedUrl.includes("?") ? "&" : "?"}autoplay=1`;
+};
+
 function App() {
   const [session, setSession] = useState(readSession());
   const [authLoading, setAuthLoading] = useState(true);
@@ -91,6 +97,15 @@ function App() {
     window.location.replace("/auth");
   };
 
+  const handlePlayPreview = (track) => {
+    if (!track) return;
+    const preparedTrack = {
+      ...track,
+      embed_url: withAutoplayEmbed(track.embed_url),
+    };
+    setActiveTrack(preparedTrack);
+  };
+
   if (authLoading) {
     return (
       <div
@@ -129,7 +144,7 @@ function App() {
               element={
                 <ProtectedRoute token={session.token}>
                   <AppShell user={session.user} onLogout={handleLogout}>
-                    <FeedPage user={session.user} onPlayPreview={setActiveTrack} />
+                    <FeedPage user={session.user} onPlayPreview={handlePlayPreview} />
                   </AppShell>
                 </ProtectedRoute>
               }
@@ -151,7 +166,7 @@ function App() {
               element={
                 <ProtectedRoute token={session.token}>
                   <AppShell user={session.user} onLogout={handleLogout}>
-                    <ProfilePage currentUser={session.user} onPlayPreview={setActiveTrack} />
+                    <ProfilePage currentUser={session.user} onPlayPreview={handlePlayPreview} />
                   </AppShell>
                 </ProtectedRoute>
               }

@@ -1,12 +1,29 @@
+import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 
 export const MiniPlayer = ({ track, onClose }) => {
+  const audioRef = useRef(null);
+  const canUseAudio = track?.platform === "apple_music" && track?.preview_url;
+  const canUseIframe = Boolean(track?.embed_url);
+
+  useEffect(() => {
+    if (!track || !canUseAudio || !audioRef.current) return;
+
+    const playAudio = async () => {
+      try {
+        audioRef.current.currentTime = 0;
+        await audioRef.current.play();
+      } catch {
+        // Browser may block autoplay in rare cases; controls remain visible for manual play.
+      }
+    };
+
+    playAudio();
+  }, [track, canUseAudio]);
+
   if (!track) {
     return null;
   }
-
-  const canUseAudio = track.platform === "apple_music" && track.preview_url;
-  const canUseIframe = Boolean(track.embed_url);
 
   return (
     <aside
@@ -50,6 +67,8 @@ export const MiniPlayer = ({ track, onClose }) => {
 
       {canUseAudio && (
         <audio
+          ref={audioRef}
+          key={track.preview_url}
           controls
           autoPlay
           src={track.preview_url}
