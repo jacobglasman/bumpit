@@ -135,3 +135,9 @@ build me a social media app called BumpIt where you can share songs with friends
   - Top section: **Trending tracks** cards (album art, track title, artist, bump count, open-link action)
   - Lower section: **People to follow** with existing search + follow actions
 - Updated Discover page copy to emphasize trend discovery: “See what’s bumping right now”.
+
+
+## Iteration Update — Nirvana Nevermind Cover Verification (P0)
+- Fixed auth collage data source for Nirvana by pinning iTunes lookup `collectionId=1440783617` (Nevermind by Nirvana) in `AuthIntroPanel.jsx`.
+- Preserved collage density behavior for all other albums while ensuring Nirvana no longer resolves to tribute/compilation artwork.
+- Verified on `/auth` via screenshot and frontend testing agent: original baby-in-pool Nevermind cover is visible; layout remains stable and form is usable.
