@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Music2 } from "lucide-react";
-import { apiClient } from "@/lib/api";
 
 const AUTH_INTRO_MOTION = {
   initial: { opacity: 0, y: 20 },
@@ -37,6 +36,18 @@ const ALBUM_SEARCH_TERMS = [
 
 const COLLAGE_ROW_SPANS = [12, 16, 14, 18, 13, 17, 15, 19, 12, 16, 14, 18];
 
+const getItunesProxyEndpoints = () => {
+  const sameOriginEndpoint =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/api/integrations/itunes/albums`
+      : null;
+  const envEndpoint = process.env.REACT_APP_BACKEND_URL
+    ? `${process.env.REACT_APP_BACKEND_URL}/api/integrations/itunes/albums`
+    : null;
+
+  return [...new Set([sameOriginEndpoint, envEndpoint].filter(Boolean))];
+};
+
 export const AuthIntroPanel = () => {
   const [albumArtUrls, setAlbumArtUrls] = useState([]);
 
@@ -56,10 +67,26 @@ export const AuthIntroPanel = () => {
 
     const fetchAlbumArt = async () => {
       try {
-        const { data } = await apiClient.post("/integrations/itunes/albums", {
-          queries: ALBUM_SEARCH_TERMS,
-        });
-        const cleaned = (data?.artwork_urls || []).filter(Boolean);
+        const endpoints = getItunesProxyEndpoints();
+        let cleaned = [];
+
+        for (const endpoint of endpoints) {
+          try {
+            const response = await fetch(endpoint, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ queries: ALBUM_SEARCH_TERMS }),
+            });
+
+            if (!response.ok) continue;
+            const data = await response.json();
+            cleaned = (data?.artwork_urls || []).filter(Boolean);
+            if (cleaned.length > 0) break;
+          } catch (endpointError) {
+            console.warn("Auth collage proxy request failed", endpointError);
+          }
+        }
+
         if (alive) {
           setAlbumArtUrls(cleaned);
         }
