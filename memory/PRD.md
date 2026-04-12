@@ -157,3 +157,19 @@ build me a social media app called BumpIt where you can share songs with friends
 - QA status:
   - Testing agent report `iteration_10.json`: backend 28/28 tests passed; frontend pagination/filter flows passed.
   - Applied follow-up UI contrast fix for inactive trending chips and self-verified via screenshot.
+
+
+## Iteration Update — Composer Flow Streamline (Single Modal)
+- Simplified post creation UX into one continuous composer modal flow (no nested picker modal trigger):
+  - Removed **Open app picker** button.
+  - Service selection now appears inline at top of composer.
+- Updated service behavior per user choice:
+  - Spotify shown as primary active service.
+  - Apple Music shown as disabled button labeled **Coming soon**.
+- Removed Spotify connected confirmation/intermediate state in UI:
+  - If Spotify session exists, user lands directly on search input/results flow.
+- Updated copy and flow polish:
+  - Caption placeholder changed to **"Say something about it."**
+  - Selected track collapses to compact selected-song card with **Change song** action.
+- QA status:
+  - Testing agent report `iteration_11.json`: 7/7 requested frontend checks passed.
