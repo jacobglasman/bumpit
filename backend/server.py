@@ -1,6 +1,7 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
 import hashlib
+import json
 import logging
 import os
 from pathlib import Path
@@ -52,6 +53,12 @@ SPOTIFY_REDIRECT_URI = os.environ.get("SPOTIFY_REDIRECT_URI")
 SPOTIFY_SCOPE = os.environ.get("SPOTIFY_SCOPE", "")
 
 apple_token_cache: Dict[str, Any] = {"token": None, "expires_at": 0}
+itunes_album_cache: Dict[str, Dict[str, Any]] = {}
+itunes_cache_lock = asyncio.Lock()
+
+ITUNES_CACHE_TTL_SECONDS = 15 * 60
+ITUNES_RETRY_ATTEMPTS = 2
+ITUNES_RETRY_BASE_DELAY_SECONDS = 0.25
 
 security = HTTPBearer()
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -84,6 +91,74 @@ def trending_window_threshold(window: str) -> Optional[str]:
     if normalized == "7d":
         return (now - timedelta(days=7)).isoformat()
     raise HTTPException(status_code=400, detail="Invalid trending window. Use 24h, 7d, or all")
+
+
+def itunes_payload_cache_key(payload: Any) -> str:
+    normalized_queries = [query.model_dump(mode="json") for query in payload.queries]
+    serialized = json.dumps(normalized_queries, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+
+
+async def get_cached_itunes_album_artwork(cache_key: str) -> Optional[List[str]]:
+    async with itunes_cache_lock:
+        record = itunes_album_cache.get(cache_key)
+        if not record:
+            return None
+
+        if record.get("expires_at", 0) <= time.time():
+            itunes_album_cache.pop(cache_key, None)
+            return None
+
+        return record.get("artwork_urls", [])
+
+
+async def set_cached_itunes_album_artwork(cache_key: str, artwork_urls: List[str]) -> None:
+    async with itunes_cache_lock:
+        if len(itunes_album_cache) >= 512:
+            expired_keys = [
+                key for key, value in itunes_album_cache.items()
+                if value.get("expires_at", 0) <= time.time()
+            ]
+            for key in expired_keys:
+                itunes_album_cache.pop(key, None)
+
+            if len(itunes_album_cache) >= 512:
+                itunes_album_cache.clear()
+
+        itunes_album_cache[cache_key] = {
+            "artwork_urls": artwork_urls,
+            "expires_at": time.time() + ITUNES_CACHE_TTL_SECONDS,
+        }
+
+
+async def itunes_request_json(endpoint: str, params: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    for attempt in range(ITUNES_RETRY_ATTEMPTS + 1):
+        try:
+            response = await asyncio.to_thread(
+                requests.get,
+                endpoint,
+                params=params,
+                timeout=10,
+            )
+        except requests.RequestException:
+            if attempt < ITUNES_RETRY_ATTEMPTS:
+                await asyncio.sleep(ITUNES_RETRY_BASE_DELAY_SECONDS * (2 ** attempt))
+                continue
+            return None
+
+        if response.status_code in {429, 500, 502, 503, 504} and attempt < ITUNES_RETRY_ATTEMPTS:
+            await asyncio.sleep(ITUNES_RETRY_BASE_DELAY_SECONDS * (2 ** attempt))
+            continue
+
+        if not response.ok:
+            return None
+
+        try:
+            return response.json()
+        except ValueError:
+            return None
+
+    return None
 
 
 def create_access_token(user_id: str) -> str:
@@ -803,22 +878,8 @@ async def itunes_album_artwork(query: ItunesAlbumQuery) -> Optional[str]:
             "country": "us",
         }
 
-    try:
-        response = await asyncio.to_thread(
-            requests.get,
-            endpoint,
-            params=params,
-            timeout=10,
-        )
-    except requests.RequestException:
-        return None
-
-    if not response.ok:
-        return None
-
-    try:
-        payload = response.json()
-    except ValueError:
+    payload = await itunes_request_json(endpoint, params)
+    if not payload:
         return None
 
     results = payload.get("results", [])
@@ -853,9 +914,15 @@ async def root() -> Dict[str, str]:
 
 @api_router.post("/integrations/itunes/albums", response_model=ItunesAlbumsResponse)
 async def get_itunes_albums(payload: ItunesAlbumsRequest) -> ItunesAlbumsResponse:
+    cache_key = itunes_payload_cache_key(payload)
+    cached_urls = await get_cached_itunes_album_artwork(cache_key)
+    if cached_urls is not None:
+        return ItunesAlbumsResponse(artwork_urls=cached_urls)
+
     artwork_tasks = [itunes_album_artwork(query) for query in payload.queries]
     artwork_results = await asyncio.gather(*artwork_tasks)
     cleaned = [url for url in artwork_results if url]
+    await set_cached_itunes_album_artwork(cache_key, cleaned)
     return ItunesAlbumsResponse(artwork_urls=cleaned)
 
 
