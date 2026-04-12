@@ -217,3 +217,14 @@ build me a social media app called BumpIt where you can share songs with friends
   - Retries on transient status codes (`429, 500, 502, 503, 504`) and request exceptions.
 - QA status:
   - Testing agent report `iteration_14.json`: backend cache/retry tests 7/7 pass; frontend auth collage and login flow pass.
+
+
+## Iteration Update — Live Endpoint Selection Fix for Auth Collage
+- Investigated live-domain behavior and identified endpoint selection mismatch: auth collage request was targeting external backend host instead of same-origin route.
+- Updated auth collage fetch strategy in `AuthIntroPanel.jsx`:
+  - Build endpoint list with **same-origin first** (`window.location.origin/api/integrations/itunes/albums`)
+  - Keep env backend URL as fallback
+  - Try endpoints sequentially until one succeeds.
+- Added temporary backend route-hit log to confirm `/api/integrations/itunes/albums` requests during login-page load; verified in supervisor logs, then removed per user request.
+- QA status:
+  - Testing agent report `iteration_15.json`: backend 6/6 pass, frontend auth collage/login pass.
