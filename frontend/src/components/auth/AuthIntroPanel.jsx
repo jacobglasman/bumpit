@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Music2 } from "lucide-react";
+import { apiClient } from "@/lib/api";
 
 const AUTH_INTRO_MOTION = {
   initial: { opacity: 0, y: 20 },
@@ -13,9 +14,9 @@ const ALBUM_SEARCH_TERMS = [
   { term: "Abbey Road The Beatles" },
   {
     term: "Nevermind Nirvana",
-    exactAlbumName: "Nevermind",
-    exactArtistName: "Nirvana",
-    collectionId: 1440783617,
+    exact_album_name: "Nevermind",
+    exact_artist_name: "Nirvana",
+    collection_id: 1440783617,
   },
   { term: "Lemonade Beyonce" },
   { term: "Back to Black Amy Winehouse" },
@@ -55,36 +56,10 @@ export const AuthIntroPanel = () => {
 
     const fetchAlbumArt = async () => {
       try {
-        const results = await Promise.all(
-          ALBUM_SEARCH_TERMS.map(async ({ term, exactAlbumName, exactArtistName, collectionId }) => {
-            const endpoint = collectionId
-              ? `https://itunes.apple.com/lookup?id=${collectionId}&entity=album&country=us`
-              : `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=album&limit=${exactAlbumName ? 12 : 1}`;
-
-            const response = await fetch(endpoint);
-            if (!response.ok) return null;
-            const data = await response.json();
-            let selected = data?.results?.[0] || null;
-
-            if (exactAlbumName) {
-              selected =
-                data?.results?.find((item) => {
-                  const isAlbumMatch =
-                    item?.collectionName?.toLowerCase() === exactAlbumName.toLowerCase();
-                  const isArtistMatch = exactArtistName
-                    ? item?.artistName?.toLowerCase() === exactArtistName.toLowerCase()
-                    : true;
-                  return isAlbumMatch && isArtistMatch;
-                }) || selected;
-            }
-
-            const artwork = selected?.artworkUrl100;
-            if (!artwork) return null;
-            return artwork.replace("100x100", "600x600");
-          }),
-        );
-
-        const cleaned = results.filter(Boolean);
+        const { data } = await apiClient.post("/integrations/itunes/albums", {
+          queries: ALBUM_SEARCH_TERMS,
+        });
+        const cleaned = (data?.artwork_urls || []).filter(Boolean);
         if (alive) {
           setAlbumArtUrls(cleaned);
         }

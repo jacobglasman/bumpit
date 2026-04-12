@@ -334,6 +334,21 @@ class AppleSearchTrack(BaseModel):
     embed_url: Optional[str] = None
 
 
+class ItunesAlbumQuery(BaseModel):
+    term: str = Field(min_length=1, max_length=200)
+    exact_album_name: Optional[str] = Field(default=None, max_length=200)
+    exact_artist_name: Optional[str] = Field(default=None, max_length=200)
+    collection_id: Optional[int] = Field(default=None, ge=1)
+
+
+class ItunesAlbumsRequest(BaseModel):
+    queries: List[ItunesAlbumQuery] = Field(min_length=1, max_length=30)
+
+
+class ItunesAlbumsResponse(BaseModel):
+    artwork_urls: List[str]
+
+
 class SpotifyConfigResponse(BaseModel):
     configured: bool
     client_id: Optional[str] = None
@@ -775,9 +790,73 @@ def spotify_item_to_track(item: Dict[str, Any]) -> Optional[AppleSearchTrack]:
     )
 
 
+async def itunes_album_artwork(query: ItunesAlbumQuery) -> Optional[str]:
+    if query.collection_id:
+        endpoint = "https://itunes.apple.com/lookup"
+        params = {"id": query.collection_id, "entity": "album", "country": "us"}
+    else:
+        endpoint = "https://itunes.apple.com/search"
+        params = {
+            "term": query.term,
+            "entity": "album",
+            "limit": 12 if query.exact_album_name else 1,
+            "country": "us",
+        }
+
+    try:
+        response = await asyncio.to_thread(
+            requests.get,
+            endpoint,
+            params=params,
+            timeout=10,
+        )
+    except requests.RequestException:
+        return None
+
+    if not response.ok:
+        return None
+
+    try:
+        payload = response.json()
+    except ValueError:
+        return None
+
+    results = payload.get("results", [])
+    if not results:
+        return None
+
+    selected = results[0]
+    if query.exact_album_name:
+        album_name = query.exact_album_name.strip().lower()
+        artist_name = (query.exact_artist_name or "").strip().lower()
+
+        def _matches(item: Dict[str, Any]) -> bool:
+            item_album_name = (item.get("collectionName") or "").strip().lower()
+            item_artist_name = (item.get("artistName") or "").strip().lower()
+            album_match = item_album_name == album_name
+            artist_match = item_artist_name == artist_name if artist_name else True
+            return album_match and artist_match
+
+        selected = next((item for item in results if _matches(item)), selected)
+
+    artwork_url = selected.get("artworkUrl100")
+    if not artwork_url:
+        return None
+
+    return artwork_url.replace("100x100", "600x600")
+
+
 @api_router.get("/")
 async def root() -> Dict[str, str]:
     return {"message": "BumpIt API is running"}
+
+
+@api_router.post("/integrations/itunes/albums", response_model=ItunesAlbumsResponse)
+async def get_itunes_albums(payload: ItunesAlbumsRequest) -> ItunesAlbumsResponse:
+    artwork_tasks = [itunes_album_artwork(query) for query in payload.queries]
+    artwork_results = await asyncio.gather(*artwork_tasks)
+    cleaned = [url for url in artwork_results if url]
+    return ItunesAlbumsResponse(artwork_urls=cleaned)
 
 
 @api_router.post("/auth/register", response_model=AuthResponse)
