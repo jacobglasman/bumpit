@@ -203,3 +203,17 @@ build me a social media app called BumpIt where you can share songs with friends
   - Failed terms are skipped while collage still renders.
 - QA status:
   - Testing agent report `iteration_13.json`: backend iTunes proxy tests 7/7 pass, frontend auth collage/load/login flow pass.
+
+
+## Iteration Update — iTunes Proxy Performance Hardening (Cache + Retry)
+- Added lightweight in-memory caching for iTunes proxy responses:
+  - TTL: **15 minutes**
+  - Cache key: **SHA256 hash of full query payload**
+  - Thread-safe cache access via `asyncio.Lock`
+  - Max entries guard (512) with expired-entry cleanup.
+- Added resilient retry/backoff for upstream iTunes calls (both search + lookup):
+  - **2 retries**
+  - Exponential backoff (`0.25s * 2^attempt`)
+  - Retries on transient status codes (`429, 500, 502, 503, 504`) and request exceptions.
+- QA status:
+  - Testing agent report `iteration_14.json`: backend cache/retry tests 7/7 pass; frontend auth collage and login flow pass.
