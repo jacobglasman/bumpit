@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Music2 } from "lucide-react";
 
@@ -29,25 +29,21 @@ const ALBUM_SEARCH_TERMS = [
   "Exile on Main St The Rolling Stones",
 ];
 
-const COLLAGE_SLOTS = [
-  { top: 4, left: 3, size: 9.5, rotate: -12, opacity: 0.42 },
-  { top: 4, left: 17, size: 10.2, rotate: 8, opacity: 0.42 },
-  { top: 5, left: 74, size: 10.5, rotate: 12, opacity: 0.45 },
-  { top: 19, left: 79, size: 10.8, rotate: -10, opacity: 0.46 },
-  { top: 42, left: 6, size: 11.4, rotate: -9, opacity: 0.48 },
-  { top: 30, left: 72, size: 11.6, rotate: 10, opacity: 0.5 },
-  { top: 44, left: 16, size: 10.6, rotate: 9, opacity: 0.45 },
-  { top: 46, left: 50, size: 10.9, rotate: -8, opacity: 0.47 },
-  { top: 58, left: 4, size: 11.8, rotate: 11, opacity: 0.48 },
-  { top: 61, left: 32, size: 11.2, rotate: -11, opacity: 0.5 },
-  { top: 62, left: 66, size: 11.4, rotate: 10, opacity: 0.49 },
-  { top: 77, left: 20, size: 10.4, rotate: -9, opacity: 0.46 },
-  { top: 78, left: 49, size: 10.6, rotate: 8, opacity: 0.47 },
-  { top: 77, left: 77, size: 10.2, rotate: -12, opacity: 0.44 },
-];
+const COLLAGE_ROW_SPANS = [12, 16, 14, 18, 13, 17, 15, 19, 12, 16, 14, 18];
 
 export const AuthIntroPanel = () => {
   const [albumArtUrls, setAlbumArtUrls] = useState([]);
+
+  const collageCards = useMemo(() => {
+    if (albumArtUrls.length === 0) return [];
+
+    return Array.from({ length: 90 }, (_, index) => {
+      const src = albumArtUrls[index % albumArtUrls.length];
+      const rowSpan = COLLAGE_ROW_SPANS[index % COLLAGE_ROW_SPANS.length];
+      const rotate = ((index * 37) % 17) - 8;
+      return { src, rowSpan, rotate };
+    });
+  }, [albumArtUrls]);
 
   useEffect(() => {
     let alive = true;
@@ -91,42 +87,37 @@ export const AuthIntroPanel = () => {
       data-testid="auth-page-intro-panel"
     >
       <div className="pointer-events-none absolute inset-0" aria-hidden="true" data-testid="auth-intro-album-collage">
-        {COLLAGE_SLOTS.map((slot, index) => {
-          const src = albumArtUrls.length > 0 ? albumArtUrls[index % albumArtUrls.length] : "";
-          return (
+        <div className="grid h-full w-full auto-rows-[10px] grid-cols-4 gap-2 p-3 [grid-auto-flow:dense] sm:grid-cols-5 lg:grid-cols-6">
+          {collageCards.map((card, index) => (
             <div
               key={`collage-slot-${index}`}
-              className="absolute aspect-square overflow-hidden rounded-2xl border border-black/15 shadow-xl"
+              className="overflow-hidden rounded-xl border border-black/15 bg-stone-300 shadow-md"
               style={{
-                top: `${slot.top}%`,
-                left: `${slot.left}%`,
-                width: `${slot.size}%`,
-                transform: `rotate(${slot.rotate}deg)`,
-                opacity: slot.opacity,
+                gridRow: `span ${card.rowSpan}`,
+                transform: `rotate(${card.rotate}deg)`,
+                opacity: 0.54,
               }}
               data-testid={`auth-intro-album-card-${index}`}
             >
-              {src ? (
-                <img src={src} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <div className="h-full w-full bg-stone-300" />
-              )}
+              <img src={card.src} alt="" className="h-full w-full object-cover" />
             </div>
-          );
-        })}
+          ))}
+        </div>
       </div>
 
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-60 bg-gradient-to-b from-black/62 via-black/34 to-transparent" />
+
       <div className="relative z-10 mb-10 flex items-center gap-3">
-        <div className="rounded-2xl bg-primary/20 p-3" data-testid="auth-brand-icon-wrap">
-          <Music2 className="h-6 w-6 text-primary" />
+        <div className="rounded-2xl bg-primary/25 p-3" data-testid="auth-brand-icon-wrap">
+          <Music2 className="h-6 w-6 text-white" />
         </div>
-        <p className="font-display text-2xl font-bold" data-testid="auth-brand-name">
+        <p className="font-display text-2xl font-bold text-white" data-testid="auth-brand-name">
           BumpIt
         </p>
       </div>
 
       <h1
-        className="relative z-10 font-display text-4xl font-extrabold leading-tight sm:text-5xl lg:text-6xl"
+        className="relative z-10 max-w-[88%] font-display text-4xl font-extrabold leading-tight text-white sm:text-5xl lg:text-6xl"
         data-testid="auth-page-heading"
       >
         What are you bumping?
