@@ -20,6 +20,13 @@ const ALBUM_SEARCH_TERMS = [
   "1989 Taylor Swift",
   "AM Arctic Monkeys",
   "If Youre Reading This Its Too Late Drake",
+  "Purple Rain Prince",
+  "Born to Run Bruce Springsteen",
+  "Rumours Fleetwood Mac",
+  "The Score Fugees",
+  "Ctrl SZA",
+  "folklore Taylor Swift",
+  "Exile on Main St The Rolling Stones",
 ];
 
 const COLLAGE_SLOTS = [
