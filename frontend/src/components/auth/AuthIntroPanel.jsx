@@ -11,7 +11,12 @@ const AUTH_INTRO_MOTION = {
 const ALBUM_SEARCH_TERMS = [
   { term: "To Pimp a Butterfly Kendrick Lamar" },
   { term: "Abbey Road The Beatles" },
-  { term: "Nevermind Nirvana", exactAlbumName: "Nevermind" },
+  {
+    term: "Nevermind Nirvana",
+    exactAlbumName: "Nevermind",
+    exactArtistName: "Nirvana",
+    collectionId: 1440783617,
+  },
   { term: "Lemonade Beyonce" },
   { term: "Back to Black Amy Winehouse" },
   { term: "USB Fred Again.." },
@@ -51,19 +56,26 @@ export const AuthIntroPanel = () => {
     const fetchAlbumArt = async () => {
       try {
         const results = await Promise.all(
-          ALBUM_SEARCH_TERMS.map(async ({ term, exactAlbumName }) => {
-            const response = await fetch(
-              `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=album&limit=${exactAlbumName ? 12 : 1}`,
-            );
+          ALBUM_SEARCH_TERMS.map(async ({ term, exactAlbumName, exactArtistName, collectionId }) => {
+            const endpoint = collectionId
+              ? `https://itunes.apple.com/lookup?id=${collectionId}&entity=album&country=us`
+              : `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=album&limit=${exactAlbumName ? 12 : 1}`;
+
+            const response = await fetch(endpoint);
             if (!response.ok) return null;
             const data = await response.json();
             let selected = data?.results?.[0] || null;
 
             if (exactAlbumName) {
               selected =
-                data?.results?.find(
-                  (item) => item?.collectionName?.toLowerCase() === exactAlbumName.toLowerCase(),
-                ) || null;
+                data?.results?.find((item) => {
+                  const isAlbumMatch =
+                    item?.collectionName?.toLowerCase() === exactAlbumName.toLowerCase();
+                  const isArtistMatch = exactArtistName
+                    ? item?.artistName?.toLowerCase() === exactArtistName.toLowerCase()
+                    : true;
+                  return isAlbumMatch && isArtistMatch;
+                }) || selected;
             }
 
             const artwork = selected?.artworkUrl100;
