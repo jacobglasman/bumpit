@@ -1,15 +1,78 @@
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { ExternalLink, Play } from "lucide-react";
+import { ArrowBigUp, ExternalLink, Play } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { BumpButton } from "@/components/feed/BumpButton";
 
 const POST_CARD_MOTION = {
   initial: { opacity: 0, y: 12 },
   animate: { opacity: 1, y: 0 },
   transition: { duration: 0.28 },
+};
+
+const AnimatedBumpButton = ({ hasBumped, bumpCount, onPress, testId, countTestId }) => {
+  const [pulseKey, setPulseKey] = useState(0);
+  const [countAnimKey, setCountAnimKey] = useState(0);
+  const previousCountRef = useRef(bumpCount);
+
+  useEffect(() => {
+    if (bumpCount !== previousCountRef.current) {
+      setCountAnimKey((value) => value + 1);
+      previousCountRef.current = bumpCount;
+    }
+  }, [bumpCount]);
+
+  const handlePress = () => {
+    setPulseKey((value) => value + 1);
+    onPress();
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handlePress}
+      className={`relative min-h-11 overflow-hidden rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
+        hasBumped
+          ? "border-primary/60 bg-primary/20 text-white"
+          : "border-black/15 bg-black/5 text-stone-800 hover:bg-black/10"
+      }`}
+      data-testid={testId}
+    >
+      <motion.span
+        key={`pulse-${pulseKey}`}
+        className="pointer-events-none absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-primary/50"
+        initial={{ opacity: 0, scale: 0.25 }}
+        animate={{ opacity: [0.35, 0], scale: 12 }}
+        transition={{ duration: 0.55, ease: "easeOut" }}
+      />
+
+      <span className="relative z-10 flex items-center gap-2">
+        <motion.span
+          key={`arrow-${pulseKey}`}
+          initial={{ y: 0, scale: 1 }}
+          animate={{ y: [0, -3, 0], scale: [1, 1.2, 1] }}
+          transition={{ type: "spring", stiffness: 360, damping: 18 }}
+        >
+          <ArrowBigUp className="h-4 w-4" />
+        </motion.span>
+
+        {hasBumped ? "Bumped" : "Bump"}
+
+        <motion.span
+          key={`count-${countAnimKey}`}
+          initial={{ y: 6, scale: 0.88, opacity: 0.5 }}
+          animate={{ y: 0, scale: 1, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 420, damping: 22 }}
+          data-testid={countTestId}
+          className="metadata-text"
+        >
+          {bumpCount}
+        </motion.span>
+      </span>
+    </button>
+  );
 };
 
 export const PostCard = ({ post, onBump, onPlayPreview }) => {
@@ -49,7 +112,6 @@ export const PostCard = ({ post, onBump, onPlayPreview }) => {
 
   const canPlay = Boolean(post.preview_url || post.embed_url);
   const createdAtLabel = formatRelativeCreatedAt(post.created_at);
-  const avatarFallback = post.author?.username?.slice(0, 2).toUpperCase() || "BI";
   const friendBumpers = post.friend_bumpers || [];
 
   const friendBumpLabel = (() => {
@@ -73,8 +135,15 @@ export const PostCard = ({ post, onBump, onPlayPreview }) => {
               data-testid={`post-author-link-${post.id}`}
             >
               <Avatar className="h-10 w-10 border border-white/10" data-testid={`post-author-avatar-${post.id}`}>
-                <AvatarImage src={post.author.avatar_url} alt={post.author.username} />
-                <AvatarFallback>{avatarFallback}</AvatarFallback>
+                <AvatarFallback>
+                  <div
+                    className="relative flex h-full w-full items-center justify-center rounded-full bg-stone-300"
+                    data-testid={`post-author-avatar-fallback-${post.id}`}
+                  >
+                    <span className="absolute top-[24%] h-[30%] w-[30%] rounded-full bg-stone-500/85" />
+                    <span className="absolute bottom-[16%] h-[32%] w-[58%] rounded-t-full bg-stone-500/85" />
+                  </div>
+                </AvatarFallback>
               </Avatar>
               <div>
                 <p className="text-sm font-semibold" data-testid={`post-author-name-${post.id}`}>
@@ -136,7 +205,7 @@ export const PostCard = ({ post, onBump, onPlayPreview }) => {
               Play preview
             </Button>
 
-            <BumpButton
+            <AnimatedBumpButton
               hasBumped={post.has_bumped}
               bumpCount={post.bump_count}
               onPress={() => onBump(post.id)}

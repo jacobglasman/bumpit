@@ -116,7 +116,8 @@ def apple_embed_url(source_url: str) -> str:
 
 
 def safe_avatar(username: str) -> str:
-    return f"https://api.dicebear.com/9.x/shapes/svg?seed={username}"
+    _ = username
+    return ""
 
 
 def hash_reset_token(token: str) -> str:

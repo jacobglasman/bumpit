@@ -16,6 +16,12 @@ const navItems = (userId) => [
   { to: `/profile/${userId}`, label: "Profile", iconText: "P", testId: "nav-profile-link" },
 ];
 
+const resolveAvatarUrl = (avatarUrl = "") => {
+  if (!avatarUrl) return "";
+  if (avatarUrl.includes("api.dicebear.com")) return "";
+  return avatarUrl;
+};
+
 const navClass = ({ isActive }) =>
   `flex min-h-11 w-full items-center rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
     isActive
@@ -24,7 +30,7 @@ const navClass = ({ isActive }) =>
   }`;
 
 export const AppShell = ({ user, onLogout, children }) => {
-  const initials = user?.username?.slice(0, 2).toUpperCase() || "BI";
+  const avatarUrl = resolveAvatarUrl(user?.avatar_url || "");
   const links = navItems(user?.id || "me");
 
   return (
@@ -49,8 +55,16 @@ export const AppShell = ({ user, onLogout, children }) => {
 
           <div className="flex items-center gap-3">
             <Avatar className="h-10 w-10 border border-white/10" data-testid="app-shell-user-avatar">
-              <AvatarImage src={user?.avatar_url} alt={user?.username} />
-              <AvatarFallback>{initials}</AvatarFallback>
+              <AvatarImage src={avatarUrl} alt={user?.username} />
+              <AvatarFallback>
+                <div
+                  className="relative flex h-full w-full items-center justify-center rounded-full bg-stone-300"
+                  data-testid="app-shell-user-avatar-fallback"
+                >
+                  <span className="absolute top-[24%] h-[30%] w-[30%] rounded-full bg-stone-500/85" />
+                  <span className="absolute bottom-[16%] h-[32%] w-[58%] rounded-t-full bg-stone-500/85" />
+                </div>
+              </AvatarFallback>
             </Avatar>
             <Button
               onClick={onLogout}

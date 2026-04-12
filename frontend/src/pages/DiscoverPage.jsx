@@ -14,6 +14,12 @@ const DISCOVER_HEADER_MOTION = {
   transition: { duration: 0.3 },
 };
 
+const resolveAvatarUrl = (avatarUrl = "") => {
+  if (!avatarUrl) return "";
+  if (avatarUrl.includes("api.dicebear.com")) return "";
+  return avatarUrl;
+};
+
 export const DiscoverPage = () => {
   const [query, setQuery] = useState("");
   const [users, setUsers] = useState([]);
@@ -215,8 +221,16 @@ export const DiscoverPage = () => {
           >
             <Link to={`/profile/${user.id}`} className="col-span-8 flex items-center gap-3" data-testid={`discover-user-link-${user.id}`}>
               <Avatar className="h-12 w-12 border border-black/10" data-testid={`discover-user-avatar-${user.id}`}>
-                <AvatarImage src={user.avatar_url} alt={user.username} />
-                <AvatarFallback>{user.username.slice(0, 2).toUpperCase()}</AvatarFallback>
+                <AvatarImage src={resolveAvatarUrl(user.avatar_url || "")} alt={user.username} />
+                <AvatarFallback>
+                  <div
+                    className="relative flex h-full w-full items-center justify-center rounded-full bg-stone-300"
+                    data-testid={`discover-user-avatar-fallback-${user.id}`}
+                  >
+                    <span className="absolute top-[24%] h-[30%] w-[30%] rounded-full bg-stone-500/85" />
+                    <span className="absolute bottom-[16%] h-[32%] w-[58%] rounded-t-full bg-stone-500/85" />
+                  </div>
+                </AvatarFallback>
               </Avatar>
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold" data-testid={`discover-user-name-${user.id}`}>

@@ -14,6 +14,12 @@ const PROFILE_HEADER_MOTION = {
   transition: { duration: 0.35 },
 };
 
+const resolveAvatarUrl = (avatarUrl = "") => {
+  if (!avatarUrl) return "";
+  if (avatarUrl.includes("api.dicebear.com")) return "";
+  return avatarUrl;
+};
+
 export const ProfilePage = ({ currentUser, onPlayPreview }) => {
   const { userId } = useParams();
   const [profile, setProfile] = useState(null);
@@ -141,8 +147,16 @@ export const ProfilePage = ({ currentUser, onPlayPreview }) => {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4" data-testid="profile-user-summary">
             <Avatar className="h-16 w-16 border border-white/10" data-testid="profile-avatar">
-              <AvatarImage src={profile.user.avatar_url} alt={profile.user.username} />
-              <AvatarFallback>{profile.user.username.slice(0, 2).toUpperCase()}</AvatarFallback>
+              <AvatarImage src={resolveAvatarUrl(profile.user.avatar_url || "")} alt={profile.user.username} />
+              <AvatarFallback>
+                <div
+                  className="relative flex h-full w-full items-center justify-center rounded-full bg-stone-300"
+                  data-testid="profile-avatar-fallback"
+                >
+                  <span className="absolute top-[24%] h-[30%] w-[30%] rounded-full bg-stone-500/85" />
+                  <span className="absolute bottom-[16%] h-[32%] w-[58%] rounded-t-full bg-stone-500/85" />
+                </div>
+              </AvatarFallback>
             </Avatar>
             <div>
               <h1 className="font-display text-4xl font-extrabold sm:text-5xl lg:text-6xl" data-testid="profile-username">
