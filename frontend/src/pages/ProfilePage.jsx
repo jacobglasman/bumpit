@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { ExternalLink, Play } from "lucide-react";
+import Cropper from "react-easy-crop";
 import { useParams } from "react-router-dom";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "@/components/ui/sonner";
 import { apiClient } from "@/lib/api";
 import { BumpButton } from "@/components/feed/BumpButton";
@@ -12,6 +20,38 @@ const PROFILE_HEADER_MOTION = {
   initial: { opacity: 0, y: 14 },
   animate: { opacity: 1, y: 0 },
   transition: { duration: 0.35 },
+};
+
+const createImage = (imageUrl) =>
+  new Promise((resolve, reject) => {
+    const image = new Image();
+    image.addEventListener("load", () => resolve(image));
+    image.addEventListener("error", (error) => reject(error));
+    image.src = imageUrl;
+  });
+
+const getCroppedAvatarDataUrl = async (imageSrc, cropPixels) => {
+  const image = await createImage(imageSrc);
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+
+  const outputSize = 512;
+  canvas.width = outputSize;
+  canvas.height = outputSize;
+
+  context.drawImage(
+    image,
+    cropPixels.x,
+    cropPixels.y,
+    cropPixels.width,
+    cropPixels.height,
+    0,
+    0,
+    outputSize,
+    outputSize,
+  );
+
+  return canvas.toDataURL("image/jpeg", 0.92);
 };
 
 const resolveAvatarUrl = (avatarUrl = "") => {
@@ -26,6 +66,11 @@ export const ProfilePage = ({ currentUser, onPlayPreview, onUserUpdate }) => {
   const [loading, setLoading] = useState(true);
   const [togglingFollow, setTogglingFollow] = useState(false);
   const [avatarSaving, setAvatarSaving] = useState(false);
+  const [cropModalOpen, setCropModalOpen] = useState(false);
+  const [selectedAvatarSrc, setSelectedAvatarSrc] = useState("");
+  const [crop, setCrop] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
   const avatarInputRef = useRef(null);
 
   const targetUserId = userId || currentUser?.id || "me";
@@ -150,22 +195,38 @@ export const ProfilePage = ({ currentUser, onPlayPreview, onUserUpdate }) => {
     }
 
     const reader = new FileReader();
-    reader.onload = async () => {
-      setAvatarSaving(true);
-      try {
-        const { data } = await apiClient.patch("/profile/me/avatar", {
-          avatar_url: String(reader.result || ""),
-        });
-        setProfile((prev) => ({ ...prev, user: data }));
-        onUserUpdate?.(data);
-        toast.success("Avatar updated.");
-      } catch (error) {
-        toast.error(error?.response?.data?.detail || "Could not update avatar.");
-      } finally {
-        setAvatarSaving(false);
-      }
+    reader.onload = () => {
+      setSelectedAvatarSrc(String(reader.result || ""));
+      setCrop({ x: 0, y: 0 });
+      setZoom(1);
+      setCroppedAreaPixels(null);
+      setCropModalOpen(true);
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleSaveCroppedAvatar = async () => {
+    if (!selectedAvatarSrc || !croppedAreaPixels) return;
+
+    setAvatarSaving(true);
+    try {
+      const croppedAvatar = await getCroppedAvatarDataUrl(selectedAvatarSrc, croppedAreaPixels);
+      const { data } = await apiClient.patch("/profile/me/avatar", {
+        avatar_url: croppedAvatar,
+      });
+      setProfile((prev) => ({ ...prev, user: data }));
+      onUserUpdate?.(data);
+      setCropModalOpen(false);
+      setSelectedAvatarSrc("");
+      if (avatarInputRef.current) {
+        avatarInputRef.current.value = "";
+      }
+      toast.success("Avatar updated.");
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || "Could not update avatar.");
+    } finally {
+      setAvatarSaving(false);
+    }
   };
 
   const handleAvatarRemove = async () => {
@@ -274,6 +335,71 @@ export const ProfilePage = ({ currentUser, onPlayPreview, onUserUpdate }) => {
           </div>
         </div>
       </motion.div>
+
+      <Dialog open={cropModalOpen} onOpenChange={setCropModalOpen}>
+        <DialogContent className="club-surface max-w-2xl rounded-3xl border-black/10" data-testid="profile-avatar-crop-dialog">
+          <DialogHeader>
+            <DialogTitle data-testid="profile-avatar-crop-title">Crop your avatar</DialogTitle>
+            <DialogDescription data-testid="profile-avatar-crop-description">
+              Drag to reposition and use zoom to frame your profile picture.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="relative h-72 w-full overflow-hidden rounded-2xl bg-black" data-testid="profile-avatar-cropper-wrap">
+              {selectedAvatarSrc ? (
+                <Cropper
+                  image={selectedAvatarSrc}
+                  crop={crop}
+                  zoom={zoom}
+                  aspect={1}
+                  cropShape="round"
+                  showGrid={false}
+                  onCropChange={setCrop}
+                  onCropComplete={(_, areaPixels) => setCroppedAreaPixels(areaPixels)}
+                  onZoomChange={setZoom}
+                />
+              ) : null}
+            </div>
+
+            <div className="space-y-2" data-testid="profile-avatar-zoom-control-wrap">
+              <label className="metadata-text text-xs text-zinc-500" data-testid="profile-avatar-zoom-label">
+                Zoom
+              </label>
+              <input
+                type="range"
+                min={1}
+                max={3}
+                step={0.01}
+                value={zoom}
+                onChange={(event) => setZoom(Number(event.target.value))}
+                className="w-full"
+                data-testid="profile-avatar-zoom-range"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2" data-testid="profile-avatar-crop-actions">
+              <Button
+                type="button"
+                onClick={() => setCropModalOpen(false)}
+                className="min-h-11 rounded-full border border-black/20 bg-black/5 px-5 text-stone-800 hover:bg-black/10"
+                data-testid="profile-avatar-crop-cancel-button"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleSaveCroppedAvatar}
+                disabled={avatarSaving || !croppedAreaPixels}
+                className="min-h-11 rounded-full bg-primary px-5 text-white hover:bg-primary/90"
+                data-testid="profile-avatar-crop-save-button"
+              >
+                {avatarSaving ? "Saving..." : "Save avatar"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <section className="space-y-4" data-testid="profile-posts-section">
         <div className="flex items-center justify-between" data-testid="profile-history-header">
