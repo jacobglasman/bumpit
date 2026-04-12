@@ -15,7 +15,6 @@ export const BumpButton = ({ hasBumped, bumpCount, onPress, testId, countTestId 
   }, [bumpCount]);
 
   const handlePress = () => {
-    if (hasBumped) return;
     setPulseKey((value) => value + 1);
     onPress();
   };
@@ -24,7 +23,6 @@ export const BumpButton = ({ hasBumped, bumpCount, onPress, testId, countTestId 
     <button
       type="button"
       onClick={handlePress}
-      disabled={hasBumped}
       className={`relative min-h-11 overflow-hidden rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
         hasBumped
           ? "border-primary/60 bg-primary/20 text-white"

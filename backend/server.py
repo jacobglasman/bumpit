@@ -1288,20 +1288,28 @@ async def bump_post(post_id: str, current_user: UserPublic = Depends(get_current
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
 
-    bump_doc = {
-        "id": str(uuid.uuid4()),
-        "post_id": post_id,
-        "user_id": current_user.id,
-        "created_at": now_iso(),
-    }
-    try:
+    existing_bump = await db.bumps.find_one(
+        {"post_id": post_id, "user_id": current_user.id},
+        {"_id": 0, "id": 1},
+    )
+
+    if existing_bump:
+        await db.bumps.delete_one({"post_id": post_id, "user_id": current_user.id})
+        has_bumped = False
+        message = "Track unbumped"
+    else:
+        bump_doc = {
+            "id": str(uuid.uuid4()),
+            "post_id": post_id,
+            "user_id": current_user.id,
+            "created_at": now_iso(),
+        }
         await db.bumps.insert_one(bump_doc.copy())
+        has_bumped = True
         message = "Track bumped"
-    except DuplicateKeyError:
-        message = "Already bumped"
 
     bump_count = await db.bumps.count_documents({"post_id": post_id})
-    return BumpResponse(post_id=post_id, bump_count=bump_count, has_bumped=True, message=message)
+    return BumpResponse(post_id=post_id, bump_count=bump_count, has_bumped=has_bumped, message=message)
 
 
 @api_router.get("/profile/{user_id}", response_model=ProfileResponse)
