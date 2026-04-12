@@ -48,7 +48,7 @@ export const FeedPage = ({ user, onPlayPreview }) => {
     } finally {
       setLoadingInitial(false);
     }
-  }, []);
+  }, [apiClient]);
 
   const loadMoreFeed = useCallback(async () => {
     if (loadingInitial || loadingMore || !hasMore) return;
@@ -66,7 +66,7 @@ export const FeedPage = ({ user, onPlayPreview }) => {
     } finally {
       setLoadingMore(false);
     }
-  }, [hasMore, loadingInitial, loadingMore, nextOffset]);
+  }, [apiClient, hasMore, loadingInitial, loadingMore, nextOffset]);
 
   useEffect(() => {
     loadInitialFeed();

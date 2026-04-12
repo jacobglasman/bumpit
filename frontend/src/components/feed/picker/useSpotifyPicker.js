@@ -80,7 +80,7 @@ export const useSpotifyPicker = ({ open }) => {
     } catch {
       setSpotifyConfig({ configured: false });
     }
-  }, []);
+  }, [apiClient]);
 
   useEffect(() => {
     if (!open) return;
@@ -106,7 +106,7 @@ export const useSpotifyPicker = ({ open }) => {
       clearSpotifySession();
       return null;
     }
-  }, [spotifySession]);
+  }, [apiClient, spotifySession]);
 
   const getValidSpotifyToken = useCallback(async () => {
     if (!spotifySession?.access_token) return null;
@@ -160,7 +160,7 @@ export const useSpotifyPicker = ({ open }) => {
     } finally {
       setSpotifyLoading(false);
     }
-  }, [spotifyConfig]);
+  }, [apiClient, spotifyConfig]);
 
   const searchSpotifySongs = useCallback(async () => {
     if (!spotifyConnected) {
@@ -192,7 +192,7 @@ export const useSpotifyPicker = ({ open }) => {
     } finally {
       setSpotifyLoading(false);
     }
-  }, [spotifyConnected, spotifyQuery, getValidSpotifyToken]);
+  }, [apiClient, spotifyConnected, spotifyQuery, getValidSpotifyToken]);
 
   return {
     spotifyConfig,

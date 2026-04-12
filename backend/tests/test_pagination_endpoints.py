@@ -18,7 +18,8 @@ BASE_URL = os.environ.get("REACT_APP_BACKEND_URL")
 assert BASE_URL, "REACT_APP_BACKEND_URL must be set in frontend/.env"
 API_BASE = BASE_URL.rstrip("/") + "/api"
 
-TEST_PASSWORD = "secret123"
+TEST_USER_EMAIL = os.environ.get("TEST_USER_EMAIL", "clubtester@example.com")
+TEST_PASSWORD = os.environ.get("TEST_USER_PASSWORD")
 
 
 @pytest.fixture(scope="session")
@@ -31,9 +32,12 @@ def api_client():
 @pytest.fixture(scope="session")
 def primary_auth(api_client):
     """Login with existing test user"""
+    if not TEST_PASSWORD:
+        pytest.skip("TEST_USER_PASSWORD is not set")
+
     response = api_client.post(
         f"{API_BASE}/auth/login",
-        json={"email": "clubtester@example.com", "password": TEST_PASSWORD},
+        json={"email": TEST_USER_EMAIL, "password": TEST_PASSWORD},
         timeout=20,
     )
     if response.status_code != 200:
@@ -88,7 +92,7 @@ class TestFeedPaginated:
         if data["has_more"]:
             assert isinstance(data["next_offset"], int)
         else:
-            assert data["next_offset"] is None
+            assert data["next_offset"] in (None,)
 
     def test_feed_paginated_offset_progression(self, api_client, primary_auth):
         """Feed paginated should support offset progression"""

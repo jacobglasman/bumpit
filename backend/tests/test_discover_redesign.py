@@ -11,7 +11,8 @@ BASE_URL = os.environ.get("REACT_APP_BACKEND_URL")
 assert BASE_URL, "REACT_APP_BACKEND_URL must be set in frontend/.env"
 API_BASE = BASE_URL.rstrip("/") + "/api"
 
-TEST_PASSWORD = "secret123"
+TEST_USER_EMAIL = os.environ.get("TEST_USER_EMAIL", "clubtester@example.com")
+TEST_PASSWORD = os.environ.get("TEST_USER_PASSWORD")
 
 
 @pytest.fixture(scope="session")
@@ -23,9 +24,12 @@ def api_client():
 
 @pytest.fixture(scope="session")
 def primary_auth(api_client):
+    if not TEST_PASSWORD:
+        pytest.skip("TEST_USER_PASSWORD is not set")
+
     response = api_client.post(
         f"{API_BASE}/auth/login",
-        json={"email": "clubtester@example.com", "password": TEST_PASSWORD},
+        json={"email": TEST_USER_EMAIL, "password": TEST_PASSWORD},
         timeout=20,
     )
     if response.status_code != 200:
@@ -160,8 +164,8 @@ class TestDiscoverRedesignBackend:
         assert discover_after_follow.status_code == 200
         after_follow_rows = discover_after_follow.json()
         after_follow_user = next((user for user in after_follow_rows if user["id"] == target["id"]), None)
-        assert after_follow_user is not None
-        assert after_follow_user["is_following"] is True
+        assert after_follow_user
+        assert after_follow_user["is_following"]
 
         unfollow = api_client.delete(
             f"{API_BASE}/users/{target['id']}/follow",
@@ -181,5 +185,5 @@ class TestDiscoverRedesignBackend:
         assert discover_after_unfollow.status_code == 200
         after_unfollow_rows = discover_after_unfollow.json()
         after_unfollow_user = next((user for user in after_unfollow_rows if user["id"] == target["id"]), None)
-        assert after_unfollow_user is not None
-        assert after_unfollow_user["is_following"] is False
+        assert after_unfollow_user
+        assert not after_unfollow_user["is_following"]

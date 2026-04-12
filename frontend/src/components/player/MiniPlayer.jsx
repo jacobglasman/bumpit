@@ -13,8 +13,8 @@ export const MiniPlayer = ({ track, onClose }) => {
       try {
         audioRef.current.currentTime = 0;
         await audioRef.current.play();
-      } catch {
-        // Browser may block autoplay in rare cases; controls remain visible for manual play.
+      } catch (error) {
+        console.warn("MiniPlayer autoplay failed", error);
       }
     };
 

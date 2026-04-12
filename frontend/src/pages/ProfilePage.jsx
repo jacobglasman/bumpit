@@ -95,7 +95,7 @@ export const ProfilePage = ({ currentUser, onPlayPreview, onUserUpdate }) => {
     } finally {
       setLoadingProfile(false);
     }
-  }, [targetUserId]);
+  }, [apiClient, targetUserId]);
 
   const fetchInitialPosts = useCallback(async () => {
     setLoadingPostsInitial(true);
@@ -112,7 +112,7 @@ export const ProfilePage = ({ currentUser, onPlayPreview, onUserUpdate }) => {
     } finally {
       setLoadingPostsInitial(false);
     }
-  }, [targetUserId]);
+  }, [apiClient, targetUserId]);
 
   const fetchMorePosts = useCallback(async () => {
     if (loadingPostsInitial || loadingPostsMore || !postsHasMore) return;
@@ -130,7 +130,7 @@ export const ProfilePage = ({ currentUser, onPlayPreview, onUserUpdate }) => {
     } finally {
       setLoadingPostsMore(false);
     }
-  }, [loadingPostsInitial, loadingPostsMore, postsHasMore, postsNextOffset, targetUserId]);
+  }, [apiClient, loadingPostsInitial, loadingPostsMore, postsHasMore, postsNextOffset, targetUserId]);
 
   useEffect(() => {
     fetchProfile();

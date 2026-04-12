@@ -59,7 +59,7 @@ export const DiscoverPage = () => {
     } finally {
       setLoadingTrending(false);
     }
-  }, []);
+  }, [apiClient]);
 
   const fetchTrendingMore = useCallback(async () => {
     if (loadingTrending || loadingTrendingMore || !trendingHasMore) return;
@@ -77,7 +77,7 @@ export const DiscoverPage = () => {
     } finally {
       setLoadingTrendingMore(false);
     }
-  }, [loadingTrending, loadingTrendingMore, trendingHasMore, trendingOffset, trendingWindow]);
+  }, [apiClient, loadingTrending, loadingTrendingMore, trendingHasMore, trendingOffset, trendingWindow]);
 
   const fetchUsersFirstPage = useCallback(async (searchValue) => {
     setLoadingUsers(true);
@@ -94,7 +94,7 @@ export const DiscoverPage = () => {
     } finally {
       setLoadingUsers(false);
     }
-  }, []);
+  }, [apiClient]);
 
   const fetchUsersMore = useCallback(async () => {
     if (loadingUsers || loadingUsersMore || !usersHasMore) return;
@@ -112,7 +112,7 @@ export const DiscoverPage = () => {
     } finally {
       setLoadingUsersMore(false);
     }
-  }, [loadingUsers, loadingUsersMore, usersHasMore, usersOffset, query]);
+  }, [apiClient, loadingUsers, loadingUsersMore, usersHasMore, usersOffset, query]);
 
   useEffect(() => {
     fetchTrendingFirstPage(trendingWindow);

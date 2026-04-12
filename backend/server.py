@@ -1173,7 +1173,7 @@ async def spotify_search_tracks(
     payload = response.json()
     raw_tracks = payload.get("tracks", {}).get("items", [])
     tracks = [spotify_item_to_track(item) for item in raw_tracks]
-    return [track for track in tracks if track is not None]
+    return [track for track in tracks if track]
 
 
 @api_router.post("/posts/from-picker", response_model=PostResponse)

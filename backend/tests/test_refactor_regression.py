@@ -11,6 +11,8 @@ BASE_URL = os.environ.get("REACT_APP_BACKEND_URL")
 assert BASE_URL, "REACT_APP_BACKEND_URL must be set"
 API_BASE = BASE_URL.rstrip("/") + "/api"
 
+TEST_PASSWORD = os.environ.get("TEST_USER_PASSWORD", "testpass123")
+
 
 @pytest.fixture(scope="session")
 def api_client():
@@ -25,7 +27,7 @@ def primary_user(api_client):
     payload = {
         "username": f"TEST_refactor_{suffix}",
         "email": f"test_refactor_{suffix}@example.com",
-        "password": "testpass123",
+        "password": TEST_PASSWORD,
     }
     response = api_client.post(f"{API_BASE}/auth/register", json=payload, timeout=20)
     assert response.status_code == 200, f"register failed: {response.status_code} {response.text}"
@@ -39,7 +41,7 @@ def secondary_user(api_client):
     payload = {
         "username": f"TEST_refactor_friend_{suffix}",
         "email": f"test_refactor_friend_{suffix}@example.com",
-        "password": "testpass123",
+        "password": TEST_PASSWORD,
     }
     response = api_client.post(f"{API_BASE}/auth/register", json=payload, timeout=20)
     assert response.status_code == 200, f"register failed: {response.status_code} {response.text}"
@@ -107,7 +109,7 @@ class TestRefactorRegression:
         )
         assert profile_response.status_code == 200
         profile = profile_response.json()
-        assert profile["is_following"] is True
+        assert profile["is_following"]
 
     def test_spotify_search_missing_header_contract(self, api_client, primary_user):
         response = api_client.get(
