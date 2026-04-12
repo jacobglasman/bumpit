@@ -189,3 +189,17 @@ build me a social media app called BumpIt where you can share songs with friends
   - Testing agent report `iteration_12.json`: backend 100% (39/39), frontend verification pass.
 - Security note:
   - `sessionStorage` usage for app/Spotify sessions intentionally retained in this pass per explicit user decision.
+
+
+## Iteration Update — Production Fix: Auth Collage iTunes Proxy
+- Implemented backend proxy endpoint for login collage album art:
+  - `POST /api/integrations/itunes/albums`
+  - Request accepts query list (term + optional exact album/artist + optional `collection_id` lock)
+  - Response returns filtered `artwork_urls` only.
+- Updated auth intro collage frontend to always fetch album art via backend proxy (removed direct browser calls to iTunes API), resolving production CORS/network issues.
+- Preserved existing behavior exactly as requested:
+  - Same album list
+  - Nirvana Nevermind lock via `collection_id=1440783617`
+  - Failed terms are skipped while collage still renders.
+- QA status:
+  - Testing agent report `iteration_13.json`: backend iTunes proxy tests 7/7 pass, frontend auth collage/load/login flow pass.
