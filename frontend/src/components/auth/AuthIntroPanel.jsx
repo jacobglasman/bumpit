@@ -9,24 +9,24 @@ const AUTH_INTRO_MOTION = {
 };
 
 const ALBUM_SEARCH_TERMS = [
-  "To Pimp a Butterfly Kendrick Lamar",
-  "Abbey Road The Beatles",
-  "Nevermind Nirvana",
-  "Lemonade Beyonce",
-  "Back to Black Amy Winehouse",
-  "USB Fred Again..",
-  "Discovery Daft Punk",
-  "Thriller Michael Jackson",
-  "1989 Taylor Swift",
-  "AM Arctic Monkeys",
-  "If Youre Reading This Its Too Late Drake",
-  "Purple Rain Prince",
-  "Born to Run Bruce Springsteen",
-  "Rumours Fleetwood Mac",
-  "The Score Fugees",
-  "Ctrl SZA",
-  "folklore Taylor Swift",
-  "Exile on Main St The Rolling Stones",
+  { term: "To Pimp a Butterfly Kendrick Lamar" },
+  { term: "Abbey Road The Beatles" },
+  { term: "Nevermind Nirvana", exactAlbumName: "Nevermind" },
+  { term: "Lemonade Beyonce" },
+  { term: "Back to Black Amy Winehouse" },
+  { term: "USB Fred Again.." },
+  { term: "Discovery Daft Punk" },
+  { term: "Thriller Michael Jackson" },
+  { term: "1989 Taylor Swift" },
+  { term: "AM Arctic Monkeys" },
+  { term: "If Youre Reading This Its Too Late Drake" },
+  { term: "Purple Rain Prince" },
+  { term: "Born to Run Bruce Springsteen" },
+  { term: "Rumours Fleetwood Mac" },
+  { term: "The Score Fugees" },
+  { term: "Ctrl SZA" },
+  { term: "folklore Taylor Swift" },
+  { term: "Exile on Main St The Rolling Stones" },
 ];
 
 const COLLAGE_ROW_SPANS = [12, 16, 14, 18, 13, 17, 15, 19, 12, 16, 14, 18];
@@ -51,13 +51,22 @@ export const AuthIntroPanel = () => {
     const fetchAlbumArt = async () => {
       try {
         const results = await Promise.all(
-          ALBUM_SEARCH_TERMS.map(async (term) => {
+          ALBUM_SEARCH_TERMS.map(async ({ term, exactAlbumName }) => {
             const response = await fetch(
-              `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=album&limit=1`,
+              `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=album&limit=${exactAlbumName ? 12 : 1}`,
             );
             if (!response.ok) return null;
             const data = await response.json();
-            const artwork = data?.results?.[0]?.artworkUrl100;
+            let selected = data?.results?.[0] || null;
+
+            if (exactAlbumName) {
+              selected =
+                data?.results?.find(
+                  (item) => item?.collectionName?.toLowerCase() === exactAlbumName.toLowerCase(),
+                ) || null;
+            }
+
+            const artwork = selected?.artworkUrl100;
             if (!artwork) return null;
             return artwork.replace("100x100", "600x600");
           }),
