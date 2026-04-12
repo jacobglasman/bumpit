@@ -1,9 +1,10 @@
-import { motion, useReducedMotion } from "framer-motion";
-import { ArrowBigUp, ExternalLink, Play } from "lucide-react";
+import { motion } from "framer-motion";
+import { ExternalLink, Play } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { BumpButton } from "@/components/feed/BumpButton";
 
 const POST_CARD_MOTION = {
   initial: { opacity: 0, y: 12 },
@@ -46,7 +47,6 @@ export const PostCard = ({ post, onBump, onPlayPreview }) => {
     return createdAt.toLocaleDateString([], { month: "short", day: "numeric" });
   };
 
-  const reducedMotion = useReducedMotion();
   const canPlay = Boolean(post.preview_url || post.embed_url);
   const createdAtLabel = formatRelativeCreatedAt(post.created_at);
   const avatarFallback = post.author?.username?.slice(0, 2).toUpperCase() || "BI";
@@ -136,24 +136,13 @@ export const PostCard = ({ post, onBump, onPlayPreview }) => {
               Play preview
             </Button>
 
-            <motion.button
-              type="button"
-              whileTap={reducedMotion ? undefined : { scale: 1.12 }}
-              onClick={() => onBump(post.id)}
-              disabled={post.has_bumped}
-              className={`min-h-11 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
-                post.has_bumped
-                  ? "border-primary/60 bg-primary/20 text-white"
-                  : "border-black/15 bg-black/5 text-stone-800 hover:bg-black/10"
-              }`}
-              data-testid={`post-bump-button-${post.id}`}
-            >
-              <span className="flex items-center gap-2">
-                <ArrowBigUp className="h-4 w-4" />
-                {post.has_bumped ? "Bumped" : "Bump"}
-                <span data-testid={`post-bump-count-${post.id}`}>{post.bump_count}</span>
-              </span>
-            </motion.button>
+            <BumpButton
+              hasBumped={post.has_bumped}
+              bumpCount={post.bump_count}
+              onPress={() => onBump(post.id)}
+              testId={`post-bump-button-${post.id}`}
+              countTestId={`post-bump-count-${post.id}`}
+            />
 
             <span
               className="metadata-text text-xs text-zinc-400"

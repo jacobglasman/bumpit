@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowBigUp, ExternalLink, Play } from "lucide-react";
+import { ExternalLink, Play } from "lucide-react";
 import { useParams } from "react-router-dom";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
 import { apiClient } from "@/lib/api";
+import { BumpButton } from "@/components/feed/BumpButton";
 
 const PROFILE_HEADER_MOTION = {
   initial: { opacity: 0, y: 14 },
@@ -258,22 +259,13 @@ export const ProfilePage = ({ currentUser, onPlayPreview }) => {
                       Play
                     </Button>
 
-                    <button
-                      type="button"
-                      onClick={() => handleBump(post.id)}
-                      disabled={post.has_bumped}
-                      className={`min-h-11 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
-                        post.has_bumped
-                          ? "border-primary/60 bg-primary/20 text-white"
-                          : "border-white/15 bg-white/5 text-zinc-100 hover:bg-white/10"
-                      }`}
-                      data-testid={`profile-history-item-bump-button-${post.id}`}
-                    >
-                      <span className="flex items-center gap-2">
-                        <ArrowBigUp className="h-4 w-4" />
-                        {post.has_bumped ? "Bumped" : "Bump"}
-                      </span>
-                    </button>
+                    <BumpButton
+                      hasBumped={post.has_bumped}
+                      bumpCount={post.bump_count}
+                      onPress={() => handleBump(post.id)}
+                      testId={`profile-history-item-bump-button-${post.id}`}
+                      countTestId={`profile-history-item-bump-count-${post.id}`}
+                    />
 
                     <a
                       href={post.song_url}
