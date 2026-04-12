@@ -106,6 +106,15 @@ function App() {
     setActiveTrack(preparedTrack);
   };
 
+  const handleUserUpdate = useCallback((updatedUser) => {
+    setSession((prev) => {
+      if (!prev.token) return prev;
+      const next = { ...prev, user: updatedUser };
+      saveSession(next);
+      return next;
+    });
+  }, []);
+
   if (authLoading) {
     return (
       <div
@@ -166,7 +175,11 @@ function App() {
               element={
                 <ProtectedRoute token={session.token}>
                   <AppShell user={session.user} onLogout={handleLogout}>
-                    <ProfilePage currentUser={session.user} onPlayPreview={handlePlayPreview} />
+                    <ProfilePage
+                      currentUser={session.user}
+                      onPlayPreview={handlePlayPreview}
+                      onUserUpdate={handleUserUpdate}
+                    />
                   </AppShell>
                 </ProtectedRoute>
               }

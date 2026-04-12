@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { ExternalLink, Play } from "lucide-react";
 import { useParams } from "react-router-dom";
@@ -20,11 +20,13 @@ const resolveAvatarUrl = (avatarUrl = "") => {
   return avatarUrl;
 };
 
-export const ProfilePage = ({ currentUser, onPlayPreview }) => {
+export const ProfilePage = ({ currentUser, onPlayPreview, onUserUpdate }) => {
   const { userId } = useParams();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [togglingFollow, setTogglingFollow] = useState(false);
+  const [avatarSaving, setAvatarSaving] = useState(false);
+  const avatarInputRef = useRef(null);
 
   const targetUserId = userId || currentUser?.id || "me";
 
@@ -133,6 +135,52 @@ export const ProfilePage = ({ currentUser, onPlayPreview }) => {
   }
 
   const isOwnProfile = profile.user.id === currentUser?.id;
+
+  const handleAvatarUpload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select an image file.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error("Image must be 2MB or smaller.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async () => {
+      setAvatarSaving(true);
+      try {
+        const { data } = await apiClient.patch("/profile/me/avatar", {
+          avatar_url: String(reader.result || ""),
+        });
+        setProfile((prev) => ({ ...prev, user: data }));
+        onUserUpdate?.(data);
+        toast.success("Avatar updated.");
+      } catch (error) {
+        toast.error(error?.response?.data?.detail || "Could not update avatar.");
+      } finally {
+        setAvatarSaving(false);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAvatarRemove = async () => {
+    setAvatarSaving(true);
+    try {
+      const { data } = await apiClient.patch("/profile/me/avatar", { avatar_url: "" });
+      setProfile((prev) => ({ ...prev, user: data }));
+      onUserUpdate?.(data);
+      toast.success("Avatar removed.");
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || "Could not remove avatar.");
+    } finally {
+      setAvatarSaving(false);
+    }
+  };
   const historyPosts = [...profile.posts].sort(
     (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
   );
@@ -168,7 +216,34 @@ export const ProfilePage = ({ currentUser, onPlayPreview }) => {
             </div>
           </div>
 
-          {!isOwnProfile && (
+          {isOwnProfile ? (
+            <div className="flex flex-wrap gap-2" data-testid="profile-avatar-actions-wrap">
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleAvatarUpload}
+                data-testid="profile-avatar-file-input"
+              />
+              <Button
+                onClick={() => avatarInputRef.current?.click()}
+                disabled={avatarSaving}
+                className="min-h-11 rounded-full bg-primary px-5 text-white hover:bg-primary/90"
+                data-testid="profile-avatar-upload-button"
+              >
+                {avatarSaving ? "Saving..." : "Upload avatar"}
+              </Button>
+              <Button
+                onClick={handleAvatarRemove}
+                disabled={avatarSaving}
+                className="min-h-11 rounded-full border border-black/20 bg-black/5 px-5 text-stone-800 hover:bg-black/10"
+                data-testid="profile-avatar-remove-button"
+              >
+                Remove
+              </Button>
+            </div>
+          ) : (
             <Button
               onClick={handleFollowToggle}
               disabled={togglingFollow}

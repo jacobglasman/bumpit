@@ -267,6 +267,10 @@ class MessageResponse(BaseModel):
     message: str
 
 
+class AvatarUpdateInput(BaseModel):
+    avatar_url: str = Field(default="", max_length=2_000_000)
+
+
 class SongPostCreate(BaseModel):
     song_url: str = Field(min_length=8, max_length=400)
     caption: str = Field(default="", max_length=280)
@@ -841,6 +845,33 @@ async def reset_password(payload: ResetPasswordInput) -> MessageResponse:
     )
 
     return MessageResponse(message="Password has been reset successfully")
+
+
+@api_router.patch("/profile/me/avatar", response_model=UserPublic)
+async def update_my_avatar(
+    payload: AvatarUpdateInput,
+    current_user: UserPublic = Depends(get_current_user),
+) -> UserPublic:
+    avatar_url = payload.avatar_url.strip()
+
+    if avatar_url:
+        valid_prefixes = ("data:image/", "https://", "http://")
+        if not avatar_url.startswith(valid_prefixes):
+            raise HTTPException(status_code=400, detail="Avatar must be an image data URL or https/http URL")
+
+    await db.users.update_one(
+        {"id": current_user.id},
+        {"$set": {"avatar_url": avatar_url}},
+    )
+
+    updated_user = await db.users.find_one(
+        {"id": current_user.id},
+        {"_id": 0, "password_hash": 0, "username_key": 0},
+    )
+    if not updated_user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    return UserPublic(**updated_user)
 
 
 @api_router.get("/integrations/apple/config", response_model=AppleConfigResponse)
