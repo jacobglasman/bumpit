@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Music2 } from "lucide-react";
 
@@ -7,7 +8,72 @@ const AUTH_INTRO_MOTION = {
   transition: { duration: 0.4 },
 };
 
+const ALBUM_SEARCH_TERMS = [
+  "To Pimp a Butterfly Kendrick Lamar",
+  "Abbey Road The Beatles",
+  "Nevermind Nirvana",
+  "Lemonade Beyonce",
+  "Back to Black Amy Winehouse",
+  "USB Fred Again..",
+  "Discovery Daft Punk",
+  "Thriller Michael Jackson",
+  "1989 Taylor Swift",
+  "AM Arctic Monkeys",
+  "If Youre Reading This Its Too Late Drake",
+];
+
+const COLLAGE_SLOTS = [
+  { top: "6%", left: "4%", size: 118, rotate: -14, opacity: 0.52 },
+  { top: "13%", left: "23%", size: 136, rotate: 9, opacity: 0.48 },
+  { top: "7%", right: "7%", size: 126, rotate: 12, opacity: 0.46 },
+  { top: "34%", left: "6%", size: 132, rotate: -9, opacity: 0.52 },
+  { top: "30%", right: "18%", size: 148, rotate: 11, opacity: 0.5 },
+  { top: "47%", left: "24%", size: 122, rotate: -8, opacity: 0.48 },
+  { top: "56%", left: "2%", size: 146, rotate: 10, opacity: 0.46 },
+  { top: "60%", right: "8%", size: 134, rotate: -11, opacity: 0.5 },
+  { bottom: "10%", left: "29%", size: 118, rotate: 8, opacity: 0.5 },
+  { bottom: "7%", right: "29%", size: 126, rotate: -9, opacity: 0.48 },
+  { top: "43%", right: "3%", size: 112, rotate: 14, opacity: 0.44 },
+];
+
 export const AuthIntroPanel = () => {
+  const [albumArtUrls, setAlbumArtUrls] = useState([]);
+
+  useEffect(() => {
+    let alive = true;
+
+    const fetchAlbumArt = async () => {
+      try {
+        const results = await Promise.all(
+          ALBUM_SEARCH_TERMS.map(async (term) => {
+            const response = await fetch(
+              `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=album&limit=1`,
+            );
+            if (!response.ok) return null;
+            const data = await response.json();
+            const artwork = data?.results?.[0]?.artworkUrl100;
+            if (!artwork) return null;
+            return artwork.replace("100x100", "600x600");
+          }),
+        );
+
+        const cleaned = results.filter(Boolean);
+        if (alive) {
+          setAlbumArtUrls(cleaned);
+        }
+      } catch {
+        if (alive) {
+          setAlbumArtUrls([]);
+        }
+      }
+    };
+
+    fetchAlbumArt();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   return (
     <motion.div
       {...AUTH_INTRO_MOTION}
@@ -15,27 +81,32 @@ export const AuthIntroPanel = () => {
       data-testid="auth-page-intro-panel"
     >
       <div className="pointer-events-none absolute inset-0" aria-hidden="true" data-testid="auth-intro-album-collage">
-        <div className="absolute left-10 top-24 h-40 w-32 rotate-[-10deg] overflow-hidden rounded-2xl border border-black/15 opacity-25 shadow-xl">
-          <img
-            src="https://images.pexels.com/photos/154147/pexels-photo-154147.jpeg"
-            alt=""
-            className="h-full w-full object-cover"
-          />
-        </div>
-        <div className="absolute left-44 top-36 h-40 w-32 rotate-[8deg] overflow-hidden rounded-2xl border border-black/15 opacity-30 shadow-xl">
-          <img
-            src="https://images.pexels.com/photos/1407322/pexels-photo-1407322.jpeg"
-            alt=""
-            className="h-full w-full object-cover"
-          />
-        </div>
-        <div className="absolute right-20 top-20 h-44 w-36 rotate-[12deg] overflow-hidden rounded-2xl border border-black/15 opacity-20 shadow-xl">
-          <img
-            src="https://images.pexels.com/photos/164743/pexels-photo-164743.jpeg"
-            alt=""
-            className="h-full w-full object-cover"
-          />
-        </div>
+        {COLLAGE_SLOTS.map((slot, index) => {
+          const src = albumArtUrls.length > 0 ? albumArtUrls[index % albumArtUrls.length] : "";
+          return (
+            <div
+              key={`collage-slot-${index}`}
+              className="absolute overflow-hidden rounded-2xl border border-black/15 shadow-xl"
+              style={{
+                top: slot.top,
+                left: slot.left,
+                right: slot.right,
+                bottom: slot.bottom,
+                width: `${slot.size}px`,
+                height: `${slot.size}px`,
+                transform: `rotate(${slot.rotate}deg)`,
+                opacity: slot.opacity,
+              }}
+              data-testid={`auth-intro-album-card-${index}`}
+            >
+              {src ? (
+                <img src={src} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <div className="h-full w-full bg-stone-300" />
+              )}
+            </div>
+          );
+        })}
       </div>
 
       <div className="relative z-10 mb-10 flex items-center gap-3">
