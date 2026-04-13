@@ -122,9 +122,33 @@ export const PostCard = ({ post, onBump, onPlayPreview }) => {
     return createdAt.toLocaleDateString([], { month: "short", day: "numeric" });
   };
 
-  const canPlay = Boolean(post.preview_url || post.embed_url);
+  const tracks = post.tracks?.length
+    ? post.tracks
+    : [
+        {
+          id: post.track_id,
+          platform: post.platform,
+          track_id: post.track_id,
+          song_url: post.song_url,
+          track_title: post.track_title,
+          artist_name: post.artist_name,
+          album_name: post.album_name,
+          artwork_url: post.artwork_url,
+          preview_url: post.preview_url,
+          embed_url: post.embed_url,
+        },
+      ];
+  const isVibe = post.post_type === "vibe" && tracks.length > 1;
+  const [topTrackIndex, setTopTrackIndex] = useState(0);
+  const topTrack = tracks[topTrackIndex] || tracks[0];
+  const canPlay = Boolean(topTrack?.preview_url || topTrack?.embed_url);
   const createdAtLabel = formatRelativeCreatedAt(post.created_at);
   const friendBumpers = post.friend_bumpers || [];
+
+  const cycleTopTrack = () => {
+    if (!isVibe || tracks.length <= 1) return;
+    setTopTrackIndex((prev) => (prev + 1) % tracks.length);
+  };
 
   const friendBumpLabel = (() => {
     if (friendBumpers.length === 0) return "";
@@ -167,34 +191,131 @@ export const PostCard = ({ post, onBump, onPlayPreview }) => {
               </div>
             </Link>
             <p className="metadata-text rounded-full border border-black/10 bg-black/5 px-3 py-1 text-xs" data-testid={`post-platform-${post.id}`}>
-              {post.platform === "spotify" ? "Spotify" : "Apple Music"}
+              {isVibe ? `Vibe · ${tracks.length} songs` : post.platform === "spotify" ? "Spotify" : "Apple Music"}
             </p>
           </div>
 
-          <div className="grid grid-cols-12 gap-4" data-testid={`post-main-content-${post.id}`}>
-            <div className="col-span-4 aspect-square overflow-hidden rounded-2xl bg-stone-200">
-              <img
-                src={post.artwork_url || "https://images.pexels.com/photos/28248771/pexels-photo-28248771.png"}
-                alt={`${post.track_title} artwork`}
-                className="h-full w-full object-cover grayscale-[20%] transition-[filter] duration-500 hover:grayscale-0"
-                data-testid={`post-artwork-${post.id}`}
-              />
-            </div>
+          {!isVibe ? (
+            <div className="grid grid-cols-12 gap-4" data-testid={`post-main-content-${post.id}`}>
+              <div className="col-span-4 aspect-square overflow-hidden rounded-2xl bg-stone-200">
+                <img
+                  src={topTrack?.artwork_url || "https://images.pexels.com/photos/28248771/pexels-photo-28248771.png"}
+                  alt={`${topTrack?.track_title} artwork`}
+                  className="h-full w-full object-cover grayscale-[20%] transition-[filter] duration-500 hover:grayscale-0"
+                  data-testid={`post-artwork-${post.id}`}
+                />
+              </div>
 
-            <div className="col-span-8 space-y-2">
-              <h3 className="line-clamp-2 text-base font-semibold" data-testid={`post-track-title-${post.id}`}>
-                {post.track_title}
-              </h3>
-              <p className="text-sm text-zinc-400" data-testid={`post-track-artist-${post.id}`}>
-                {post.artist_name}
-              </p>
-              {post.caption ? (
-                <p className="line-clamp-3 text-sm text-zinc-200" data-testid={`post-caption-${post.id}`}>
-                  {post.caption}
+              <div className="col-span-8 space-y-2">
+                <h3 className="line-clamp-2 text-base font-semibold" data-testid={`post-track-title-${post.id}`}>
+                  {topTrack?.track_title}
+                </h3>
+                <p className="text-sm text-zinc-400" data-testid={`post-track-artist-${post.id}`}>
+                  {topTrack?.artist_name}
                 </p>
-              ) : null}
+                {post.caption ? (
+                  <p className="line-clamp-3 text-sm text-zinc-200" data-testid={`post-caption-${post.id}`}>
+                    {post.caption}
+                  </p>
+                ) : null}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="grid grid-cols-12 gap-4" data-testid={`vibe-main-content-${post.id}`}>
+              <div className="col-span-12 md:col-span-5">
+                <div className="relative h-56" data-testid={`vibe-stack-wrap-${post.id}`}>
+                  {[2, 1, 0].map((layerOffset) => {
+                    const trackIndex = (topTrackIndex + layerOffset) % tracks.length;
+                    const track = tracks[trackIndex];
+                    const isTop = layerOffset === 0;
+                    return (
+                      <motion.button
+                        key={`${post.id}-vibe-layer-${track.track_id}-${layerOffset}`}
+                        type="button"
+                        onClick={isTop ? cycleTopTrack : undefined}
+                        drag={isTop ? "x" : false}
+                        dragConstraints={{ left: 0, right: 0 }}
+                        onDragEnd={(_event, info) => {
+                          if (isTop && Math.abs(info.offset.x) > 40) {
+                            cycleTopTrack();
+                          }
+                        }}
+                        className={`absolute left-0 top-0 h-52 w-44 overflow-hidden rounded-2xl border border-black/15 bg-stone-200 shadow-xl ${
+                          isTop ? "cursor-pointer" : "pointer-events-none"
+                        }`}
+                        style={{
+                          transform: `translate(${layerOffset * 14}px, ${layerOffset * 10}px) scale(${1 - layerOffset * 0.04})`,
+                          zIndex: 20 - layerOffset,
+                        }}
+                        data-testid={`vibe-stack-card-${post.id}-${trackIndex}`}
+                      >
+                        <img
+                          src={track.artwork_url || "https://images.pexels.com/photos/28248771/pexels-photo-28248771.png"}
+                          alt={`${track.track_title} artwork`}
+                          className="h-full w-full object-cover"
+                          data-testid={`vibe-stack-card-art-${post.id}-${trackIndex}`}
+                        />
+                      </motion.button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onPlayPreview(topTrack)}
+                  disabled={!canPlay}
+                  className="mt-2 min-h-11 rounded-full border border-black/15 bg-black/5 px-3 py-2 text-xs font-semibold text-zinc-200 transition-colors hover:bg-black/10 disabled:cursor-not-allowed disabled:opacity-60"
+                  data-testid={`vibe-stack-play-top-button-${post.id}`}
+                >
+                  Play top card preview
+                </button>
+              </div>
+
+              <div className="col-span-12 space-y-2 md:col-span-7">
+                <h3 className="text-base font-semibold" data-testid={`vibe-title-${post.id}`}>
+                  {tracks.length}-song Vibe
+                </h3>
+                {post.caption ? (
+                  <p className="line-clamp-3 text-sm text-zinc-200" data-testid={`post-caption-${post.id}`}>
+                    {post.caption}
+                  </p>
+                ) : null}
+
+                <div className="space-y-2" data-testid={`vibe-track-list-${post.id}`}>
+                  {tracks.map((track, index) => (
+                    <div
+                      key={`${post.id}-vibe-track-${track.track_id}-${index}`}
+                      className={`grid grid-cols-12 items-center gap-2 rounded-xl border px-2 py-2 ${
+                        index === topTrackIndex
+                          ? "border-primary/60 bg-primary/10"
+                          : "border-black/10 bg-black/5"
+                      }`}
+                      data-testid={`vibe-track-row-${post.id}-${index}`}
+                    >
+                      <div className="col-span-8 min-w-0">
+                        <p className="truncate text-xs font-semibold" data-testid={`vibe-track-title-${post.id}-${index}`}>
+                          {track.track_title}
+                        </p>
+                        <p className="truncate text-xs text-zinc-400" data-testid={`vibe-track-artist-${post.id}-${index}`}>
+                          {track.artist_name}
+                        </p>
+                      </div>
+                      <div className="col-span-4 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => onPlayPreview(track)}
+                          disabled={!track.preview_url && !track.embed_url}
+                          className="min-h-11 rounded-full border border-black/15 px-2 py-1 text-[11px] font-semibold text-zinc-200 transition-colors hover:bg-black/10 disabled:cursor-not-allowed disabled:opacity-60"
+                          data-testid={`vibe-track-play-button-${post.id}-${index}`}
+                        >
+                          Play
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
 
           {friendBumpLabel ? (
             <p
@@ -206,16 +327,18 @@ export const PostCard = ({ post, onBump, onPlayPreview }) => {
           ) : null}
 
           <div className="flex flex-wrap items-center gap-3" data-testid={`post-actions-${post.id}`}>
-            <Button
-              type="button"
-              onClick={() => onPlayPreview(post)}
-              disabled={!canPlay}
-              className="min-h-11 rounded-full bg-secondary px-4 text-white hover:bg-secondary/90"
-              data-testid={`post-play-button-${post.id}`}
-            >
-              <Play className="h-4 w-4" />
-              Play preview
-            </Button>
+            {!isVibe ? (
+              <Button
+                type="button"
+                onClick={() => onPlayPreview(topTrack)}
+                disabled={!canPlay}
+                className="min-h-11 rounded-full bg-secondary px-4 text-white hover:bg-secondary/90"
+                data-testid={`post-play-button-${post.id}`}
+              >
+                <Play className="h-4 w-4" />
+                Play preview
+              </Button>
+            ) : null}
 
             <AnimatedBumpButton
               hasBumped={post.has_bumped}
@@ -234,7 +357,7 @@ export const PostCard = ({ post, onBump, onPlayPreview }) => {
             </span>
 
             <a
-              href={post.song_url}
+              href={topTrack.song_url}
               target="_blank"
               rel="noreferrer"
               className="min-h-11 rounded-full border border-black/15 px-4 py-2 text-sm font-semibold text-zinc-300 transition-colors hover:bg-black/10"

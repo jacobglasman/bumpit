@@ -386,6 +386,23 @@ class PickerPostCreate(BaseModel):
     caption: str = Field(default="", max_length=280)
 
 
+class PickerVibeTrackCreate(BaseModel):
+    platform: str = Field(min_length=3, max_length=40)
+    track_id: str = Field(min_length=1, max_length=120)
+    song_url: str = Field(min_length=8, max_length=500)
+    track_title: str = Field(min_length=1, max_length=200)
+    artist_name: str = Field(min_length=1, max_length=200)
+    album_name: Optional[str] = Field(default=None, max_length=200)
+    artwork_url: Optional[str] = Field(default=None, max_length=700)
+    preview_url: Optional[str] = Field(default=None, max_length=700)
+    embed_url: Optional[str] = Field(default=None, max_length=700)
+
+
+class PickerVibeCreate(BaseModel):
+    tracks: List[PickerVibeTrackCreate] = Field(min_length=1, max_length=5)
+    caption: str = Field(default="", max_length=280)
+
+
 class AppleConfigResponse(BaseModel):
     configured: bool
     storefront: Optional[str] = None
@@ -506,6 +523,8 @@ class PostResponse(BaseModel):
     bump_count: int
     has_bumped: bool
     friend_bumpers: List[str] = Field(default_factory=list)
+    post_type: str = "single"
+    tracks: List[AppleSearchTrack] = Field(default_factory=list)
 
 
 class TrendingTrackResponse(BaseModel):
@@ -749,30 +768,75 @@ async def build_post_responses(posts: List[Dict], viewer_user_id: str) -> List[P
                     current.append(username)
 
     response: List[PostResponse] = []
+
+    def metadata_to_track(metadata: Dict[str, Optional[str]]) -> AppleSearchTrack:
+        track_id = metadata.get("track_id") or ""
+        return AppleSearchTrack(
+            id=track_id,
+            platform=metadata.get("platform") or "spotify",
+            track_id=track_id,
+            song_url=metadata.get("song_url") or "",
+            track_title=metadata.get("track_title") or "Untitled Track",
+            artist_name=metadata.get("artist_name") or "Unknown Artist",
+            album_name=metadata.get("album_name"),
+            artwork_url=metadata.get("artwork_url"),
+            preview_url=metadata.get("preview_url"),
+            embed_url=metadata.get("embed_url"),
+        )
+
     for post in posts:
         author = author_map.get(
             post["author_id"],
             {"id": post["author_id"], "username": "Unknown", "avatar_url": safe_avatar("Unknown")},
         )
+
+        raw_tracks = post.get("tracks") or []
+        tracks: List[AppleSearchTrack] = []
+        for raw_track in raw_tracks:
+            if isinstance(raw_track, dict):
+                tracks.append(metadata_to_track(raw_track))
+
+        if not tracks:
+            tracks = [
+                metadata_to_track(
+                    {
+                        "platform": post.get("platform"),
+                        "track_id": post.get("track_id"),
+                        "song_url": post.get("song_url"),
+                        "track_title": post.get("track_title"),
+                        "artist_name": post.get("artist_name"),
+                        "album_name": post.get("album_name"),
+                        "artwork_url": post.get("artwork_url"),
+                        "preview_url": post.get("preview_url"),
+                        "embed_url": post.get("embed_url"),
+                    }
+                )
+            ]
+
+        post_type = post.get("post_type") or ("vibe" if len(tracks) > 1 else "single")
+        lead_track = tracks[0]
+
         response.append(
             PostResponse(
                 id=post["id"],
                 author_id=post["author_id"],
                 author=AuthorSummary(**author),
-                song_url=post["song_url"],
+                song_url=lead_track.song_url,
                 caption=post.get("caption", ""),
-                platform=post["platform"],
-                track_id=post["track_id"],
-                track_title=post["track_title"],
-                artist_name=post["artist_name"],
-                album_name=post.get("album_name"),
-                artwork_url=post.get("artwork_url"),
-                preview_url=post.get("preview_url"),
-                embed_url=post.get("embed_url"),
+                platform=lead_track.platform,
+                track_id=lead_track.track_id,
+                track_title=lead_track.track_title,
+                artist_name=lead_track.artist_name,
+                album_name=lead_track.album_name,
+                artwork_url=lead_track.artwork_url,
+                preview_url=lead_track.preview_url,
+                embed_url=lead_track.embed_url,
                 created_at=post["created_at"],
                 bump_count=bump_counter.get(post["id"], 0),
                 has_bumped=post["id"] in bumped_by_viewer,
                 friend_bumpers=friend_bumpers_by_post.get(post["id"], []),
+                post_type=post_type,
+                tracks=tracks,
             )
         )
 
@@ -811,7 +875,43 @@ async def build_discover_user_responses(users: List[Dict[str, Any]], viewer_user
     ]
 
 
-def create_post_document(author_id: str, metadata: Dict[str, Optional[str]], caption: str) -> Dict[str, Optional[str]]:
+def normalize_picker_track(track: PickerVibeTrackCreate) -> Dict[str, Optional[str]]:
+    platform = track.platform.strip().lower()
+    if platform not in {"spotify", "apple_music"}:
+        raise HTTPException(status_code=400, detail="Unsupported music platform")
+
+    metadata = {
+        "song_url": track.song_url.strip(),
+        "platform": platform,
+        "track_id": track.track_id.strip(),
+        "track_title": track.track_title.strip(),
+        "artist_name": track.artist_name.strip(),
+        "album_name": track.album_name.strip() if track.album_name else None,
+        "artwork_url": track.artwork_url.strip() if track.artwork_url else None,
+        "preview_url": track.preview_url.strip() if track.preview_url else None,
+        "embed_url": track.embed_url.strip() if track.embed_url else None,
+    }
+
+    if not metadata["embed_url"] and platform == "apple_music":
+        metadata["embed_url"] = apple_embed_url(metadata["song_url"])
+
+    if not metadata["embed_url"] and platform == "spotify":
+        metadata["embed_url"] = (
+            f"https://open.spotify.com/embed/track/{metadata['track_id']}?utm_source=generator&theme=0&locale=en-US"
+        )
+
+    return metadata
+
+
+def create_post_document(
+    author_id: str,
+    metadata: Dict[str, Optional[str]],
+    caption: str,
+    *,
+    post_type: str = "single",
+    tracks: Optional[List[Dict[str, Optional[str]]]] = None,
+) -> Dict[str, Optional[str]]:
+    normalized_tracks = tracks or [metadata]
     return {
         "id": str(uuid.uuid4()),
         "author_id": author_id,
@@ -826,6 +926,8 @@ def create_post_document(author_id: str, metadata: Dict[str, Optional[str]], cap
         "preview_url": metadata.get("preview_url"),
         "embed_url": metadata.get("embed_url"),
         "created_at": now_iso(),
+        "post_type": post_type,
+        "tracks": normalized_tracks,
     }
 
 
@@ -1327,31 +1429,47 @@ async def create_post_from_picker(
     payload: PickerPostCreate,
     current_user: UserPublic = Depends(get_current_user),
 ) -> PostResponse:
-    platform = payload.platform.strip().lower()
-    if platform not in {"apple_music", "spotify"}:
-        raise HTTPException(status_code=400, detail="Unsupported music platform")
-
-    metadata = {
-        "song_url": payload.song_url.strip(),
-        "platform": platform,
-        "track_id": payload.track_id.strip(),
-        "track_title": payload.track_title.strip(),
-        "artist_name": payload.artist_name.strip(),
-        "album_name": payload.album_name.strip() if payload.album_name else None,
-        "artwork_url": payload.artwork_url.strip() if payload.artwork_url else None,
-        "preview_url": payload.preview_url.strip() if payload.preview_url else None,
-        "embed_url": payload.embed_url.strip() if payload.embed_url else None,
-    }
-
-    if not metadata["embed_url"] and platform == "apple_music":
-        metadata["embed_url"] = apple_embed_url(metadata["song_url"])
-
-    if not metadata["embed_url"] and platform == "spotify":
-        metadata["embed_url"] = (
-            f"https://open.spotify.com/embed/track/{metadata['track_id']}?utm_source=generator&theme=0&locale=en-US"
+    metadata = normalize_picker_track(
+        PickerVibeTrackCreate(
+            platform=payload.platform,
+            track_id=payload.track_id,
+            song_url=payload.song_url,
+            track_title=payload.track_title,
+            artist_name=payload.artist_name,
+            album_name=payload.album_name,
+            artwork_url=payload.artwork_url,
+            preview_url=payload.preview_url,
+            embed_url=payload.embed_url,
         )
+    )
 
-    post_doc = create_post_document(current_user.id, metadata, payload.caption)
+    post_doc = create_post_document(current_user.id, metadata, payload.caption, post_type="single", tracks=[metadata])
+    await db.posts.insert_one(post_doc.copy())
+    enriched = await build_post_responses([post_doc], current_user.id)
+    return enriched[0]
+
+
+@api_router.post("/posts/vibe/from-picker", response_model=PostResponse)
+async def create_vibe_from_picker(
+    payload: PickerVibeCreate,
+    current_user: UserPublic = Depends(get_current_user),
+) -> PostResponse:
+    normalized_tracks = [normalize_picker_track(track) for track in payload.tracks]
+
+    if any(track["platform"] != "spotify" for track in normalized_tracks):
+        raise HTTPException(status_code=400, detail="Vibe songs currently support Spotify only")
+
+    if len(normalized_tracks) > 5:
+        raise HTTPException(status_code=400, detail="Vibe can include up to 5 songs")
+
+    lead_track = normalized_tracks[0]
+    post_doc = create_post_document(
+        current_user.id,
+        lead_track,
+        payload.caption,
+        post_type="vibe",
+        tracks=normalized_tracks,
+    )
     await db.posts.insert_one(post_doc.copy())
     enriched = await build_post_responses([post_doc], current_user.id)
     return enriched[0]
@@ -1360,7 +1478,7 @@ async def create_post_from_picker(
 @api_router.post("/posts", response_model=PostResponse)
 async def create_post(payload: SongPostCreate, current_user: UserPublic = Depends(get_current_user)) -> PostResponse:
     metadata = await fetch_song_metadata(payload.song_url.strip())
-    post_doc = create_post_document(current_user.id, metadata, payload.caption)
+    post_doc = create_post_document(current_user.id, metadata, payload.caption, post_type="single", tracks=[metadata])
     await db.posts.insert_one(post_doc.copy())
     enriched = await build_post_responses([post_doc], current_user.id)
     return enriched[0]

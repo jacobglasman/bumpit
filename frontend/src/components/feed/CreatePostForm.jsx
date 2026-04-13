@@ -39,7 +39,7 @@ export const CreatePostForm = ({ onCreatePost, isSubmitting }) => {
         </div>
         <div>
           <h2 className="font-display text-xl font-bold" data-testid="create-post-heading">
-            Share a song
+            Share a track
           </h2>
           <p className="text-xs text-zinc-400" data-testid="create-post-subheading">
             Pick service, search, select, caption, and post.
@@ -114,7 +114,7 @@ export const CreatePostForm = ({ onCreatePost, isSubmitting }) => {
           }`}
           data-testid="create-post-submit-button"
         >
-          {isSubmitting ? "Posting track..." : "Post to feed"}
+          {isSubmitting ? "Sharing track..." : "Share track"}
         </Button>
       </form>
     </motion.section>
