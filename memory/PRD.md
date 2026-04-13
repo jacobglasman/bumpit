@@ -228,3 +228,25 @@ build me a social media app called BumpIt where you can share songs with friends
 - Added temporary backend route-hit log to confirm `/api/integrations/itunes/albums` requests during login-page load; verified in supervisor logs, then removed per user request.
 - QA status:
   - Testing agent report `iteration_15.json`: backend 6/6 pass, frontend auth collage/login pass.
+
+
+## Iteration Update — Multi-song Vibe Feature
+- Added support for multi-song feed items called **Vibes** (up to 5 songs, Spotify-only in this phase):
+  - New backend endpoint: `POST /api/posts/vibe/from-picker`
+  - Existing single-track endpoint still supported: `POST /api/posts/from-picker`
+- Extended post response model for unified rendering:
+  - Added `post_type` (`single` | `vibe`)
+  - Added `tracks` array payload for single and vibe items.
+- Updated feed composer flow from FAB:
+  - First-step chooser: **Single track** or **Vibe**
+  - Single track uses existing flow
+  - Vibe flow supports adding/removing up to 5 Spotify songs + shared caption.
+- Updated feed UI for distinct vibe rendering:
+  - Vibe badge (`Vibe · N songs`)
+  - Overlapping album-art stack with tap/drag cycling of top card
+  - Per-track small play buttons inside vibe song list
+  - Top-card preview action.
+- Updated user-facing copy where relevant from post-centric wording to track/vibe wording in feed share flow.
+- QA status:
+  - Testing agent report `iteration_16.json`: backend 13/13 pass; frontend vibe flows pass.
+  - Frontend specialist validation (`auto_frontend_testing_agent`): all requested vibe UX checks passed.
