@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Loader2, Music4, Plus, Search, X } from "lucide-react";
+import { Music4, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,8 +24,6 @@ export const CreateVibeForm = ({ onCreateVibe, isSubmitting }) => {
     setSpotifyQuery,
     spotifyResults,
     spotifyError,
-    spotifyConnected,
-    connectSpotify,
     searchSpotifySongs,
   } = useSpotifyPicker({ open: true });
 
@@ -83,25 +81,6 @@ export const CreateVibeForm = ({ onCreateVibe, isSubmitting }) => {
       </div>
 
       <form className="space-y-4" onSubmit={handleSubmit} data-testid="create-vibe-form">
-        {!spotifyConnected ? (
-          <Button
-            type="button"
-            onClick={connectSpotify}
-            disabled={spotifyLoading || !spotifyConfig?.configured}
-            className="min-h-11 rounded-full bg-[#1DB954] px-5 font-semibold text-black hover:bg-[#1DB954]/90 disabled:bg-zinc-700 disabled:text-zinc-300"
-            data-testid="create-vibe-connect-spotify-button"
-          >
-            {spotifyLoading ? (
-              <span className="flex items-center gap-2">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Connecting...
-              </span>
-            ) : (
-              "Connect Spotify"
-            )}
-          </Button>
-        ) : null}
-
         <div className="space-y-2" data-testid="create-vibe-search-wrap">
           <label className="text-xs text-zinc-400" data-testid="create-vibe-search-label">
             Search Spotify songs
@@ -111,14 +90,14 @@ export const CreateVibeForm = ({ onCreateVibe, isSubmitting }) => {
               value={spotifyQuery}
               onChange={(event) => setSpotifyQuery(event.target.value)}
               placeholder="Search in Spotify"
-              disabled={!spotifyConnected}
+              disabled={!spotifyConfig?.configured}
               className="h-12 rounded-xl border-black/10 bg-black/5 text-stone-900"
               data-testid="create-vibe-search-input"
             />
             <Button
               type="button"
               onClick={searchSpotifySongs}
-              disabled={!spotifyConnected || spotifyLoading}
+              disabled={!spotifyConfig?.configured || spotifyLoading}
               className="min-h-11 rounded-full bg-primary px-5 text-white hover:bg-primary/90"
               data-testid="create-vibe-search-button"
             >

@@ -15,8 +15,6 @@ export const SongPickerDialog = ({ onSongPicked }) => {
     setSpotifyQuery,
     spotifyResults,
     spotifyError,
-    spotifyConnected,
-    connectSpotify,
     searchSpotifySongs,
   } = useSpotifyPicker({ open: true });
 
@@ -60,11 +58,9 @@ export const SongPickerDialog = ({ onSongPicked }) => {
 
       {activeTab === "spotify" && (
         <SpotifyPickerPanel
-          spotifyConnected={spotifyConnected}
           spotifyConfig={spotifyConfig}
           spotifyLoading={spotifyLoading}
           spotifyError={spotifyError}
-          connectSpotify={connectSpotify}
           spotifyQuery={spotifyQuery}
           setSpotifyQuery={setSpotifyQuery}
           searchSpotifySongs={searchSpotifySongs}

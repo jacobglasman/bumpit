@@ -55,6 +55,7 @@ SPOTIFY_SCOPE = os.environ.get("SPOTIFY_SCOPE", "")
 apple_token_cache: Dict[str, Any] = {"token": None, "expires_at": 0}
 itunes_album_cache: Dict[str, Dict[str, Any]] = {}
 itunes_cache_lock = asyncio.Lock()
+spotify_app_token_cache: Dict[str, Any] = {"access_token": None, "expires_at": 0}
 
 ITUNES_CACHE_TTL_SECONDS = 15 * 60
 ITUNES_RETRY_ATTEMPTS = 2
@@ -256,8 +257,50 @@ def apple_configured() -> bool:
     return bool(APPLE_TEAM_ID and APPLE_KEY_ID and APPLE_PRIVATE_KEY and APPLE_STOREFRONT)
 
 
-def spotify_configured() -> bool:
+def spotify_search_configured() -> bool:
+    return bool(SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET)
+
+
+def spotify_oauth_configured() -> bool:
     return bool(SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET and SPOTIFY_REDIRECT_URI)
+
+
+async def get_spotify_app_access_token() -> str:
+    if not spotify_search_configured():
+        raise HTTPException(status_code=503, detail="Spotify search is currently unavailable. Please try again shortly.")
+
+    now = int(time.time())
+    cached_token = spotify_app_token_cache.get("access_token")
+    cached_expiry = int(spotify_app_token_cache.get("expires_at") or 0)
+    if cached_token and cached_expiry > now + 30:
+        return cached_token
+
+    try:
+        response = await asyncio.to_thread(
+            requests.post,
+            "https://accounts.spotify.com/api/token",
+            data={"grant_type": "client_credentials"},
+            auth=(SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET),
+            timeout=10,
+        )
+    except requests.RequestException as exc:
+        raise HTTPException(status_code=502, detail="Spotify search is currently unavailable. Please try again shortly.") from exc
+
+    if not response.ok:
+        raise HTTPException(
+            status_code=response.status_code,
+            detail=spotify_error_detail(response, "Spotify search is currently unavailable. Please try again shortly."),
+        )
+
+    payload = response.json()
+    access_token = payload.get("access_token")
+    expires_in = int(payload.get("expires_in") or 3600)
+    if not access_token:
+        raise HTTPException(status_code=502, detail="Spotify search is currently unavailable. Please try again shortly.")
+
+    spotify_app_token_cache["access_token"] = access_token
+    spotify_app_token_cache["expires_at"] = now + expires_in
+    return access_token
 
 
 def get_apple_private_key() -> str:
@@ -267,7 +310,7 @@ def get_apple_private_key() -> str:
 
 
 def build_spotify_auth_url(state: str) -> str:
-    if not spotify_configured():
+    if not spotify_oauth_configured():
         raise HTTPException(status_code=400, detail="Spotify integration is not configured yet")
 
     params = {
@@ -285,7 +328,7 @@ def build_spotify_auth_url(state: str) -> str:
 
 
 async def spotify_token_request(payload: Dict[str, str]) -> Dict[str, Any]:
-    if not spotify_configured():
+    if not spotify_oauth_configured():
         raise HTTPException(status_code=400, detail="Spotify integration is not configured yet")
 
     try:
@@ -1286,9 +1329,9 @@ async def apple_search_tracks(
 async def get_spotify_config(current_user: UserPublic = Depends(get_current_user)) -> SpotifyConfigResponse:
     _ = current_user
     return SpotifyConfigResponse(
-        configured=spotify_configured(),
-        client_id=SPOTIFY_CLIENT_ID if spotify_configured() else None,
-        redirect_uri=SPOTIFY_REDIRECT_URI if spotify_configured() else None,
+        configured=spotify_search_configured(),
+        client_id=SPOTIFY_CLIENT_ID if spotify_search_configured() else None,
+        redirect_uri=SPOTIFY_REDIRECT_URI if spotify_oauth_configured() else None,
     )
 
 
@@ -1387,7 +1430,6 @@ async def spotify_now_playing(
 async def spotify_search_tracks(
     q: str,
     limit: int = 12,
-    spotify_access_token: str = Header(default="", alias="X-Spotify-Access-Token"),
     current_user: UserPublic = Depends(get_current_user),
 ) -> List[AppleSearchTrack]:
     _ = current_user
@@ -1395,8 +1437,7 @@ async def spotify_search_tracks(
     if not query:
         return []
 
-    if not spotify_access_token.strip():
-        raise HTTPException(status_code=400, detail="Spotify access token is missing")
+    spotify_access_token = await get_spotify_app_access_token()
 
     safe_limit = max(1, min(limit, 10))
     try:

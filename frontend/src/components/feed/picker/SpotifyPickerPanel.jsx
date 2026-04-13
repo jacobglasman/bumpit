@@ -1,13 +1,11 @@
-import { Loader2, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export const SpotifyPickerPanel = ({
-  spotifyConnected,
   spotifyConfig,
   spotifyLoading,
   spotifyError,
-  connectSpotify,
   spotifyQuery,
   setSpotifyQuery,
   searchSpotifySongs,
@@ -16,28 +14,9 @@ export const SpotifyPickerPanel = ({
 }) => {
   return (
     <section className="space-y-4" data-testid="song-picker-spotify-panel">
-      {!spotifyConnected ? (
-        <Button
-          type="button"
-          onClick={connectSpotify}
-          disabled={spotifyLoading || !spotifyConfig?.configured}
-          className="min-h-11 rounded-full bg-[#1DB954] px-5 font-semibold text-black hover:bg-[#1DB954]/90 disabled:bg-zinc-700 disabled:text-zinc-300"
-          data-testid="song-picker-spotify-connect-button"
-        >
-          {spotifyLoading ? (
-            <span className="flex items-center gap-2">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Connecting...
-            </span>
-          ) : (
-            "Connect Spotify"
-          )}
-        </Button>
-      ) : null}
-
       {!spotifyConfig?.configured && (
         <p className="text-xs text-zinc-300" data-testid="song-picker-spotify-config-warning">
-          Spotify credentials are not configured in backend yet.
+          Spotify search is currently unavailable. Please try again shortly.
         </p>
       )}
 
@@ -50,14 +29,14 @@ export const SpotifyPickerPanel = ({
             value={spotifyQuery}
             onChange={(event) => setSpotifyQuery(event.target.value)}
             placeholder="Search in Spotify"
-            disabled={!spotifyConnected}
+            disabled={!spotifyConfig?.configured}
             className="h-12 rounded-xl border-white/10 bg-white/5 text-white"
             data-testid="song-picker-spotify-search-input"
           />
           <Button
             type="button"
             onClick={searchSpotifySongs}
-            disabled={spotifyLoading || !spotifyConnected}
+            disabled={spotifyLoading || !spotifyConfig?.configured}
             className="min-h-11 rounded-full bg-primary px-5 text-white hover:bg-primary/90"
             data-testid="song-picker-spotify-search-button"
           >
@@ -79,7 +58,9 @@ export const SpotifyPickerPanel = ({
 
         {spotifyResults.length === 0 ? (
           <p className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-zinc-300" data-testid="song-picker-spotify-empty-state">
-            {spotifyConnected ? "Search and pick a Spotify track." : "Connect Spotify to begin searching."}
+            {spotifyConfig?.configured
+              ? "Search and pick a Spotify track."
+              : "Spotify search is currently unavailable. Please try again shortly."}
           </p>
         ) : null}
 

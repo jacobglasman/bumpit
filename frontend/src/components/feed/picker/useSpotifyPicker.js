@@ -1,67 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "@/components/ui/sonner";
 import { apiClient } from "@/lib/api";
 
-const SPOTIFY_SESSION_KEY = "bumpit-spotify-session";
-
-const readSpotifySession = () => {
-  const raw = sessionStorage.getItem(SPOTIFY_SESSION_KEY);
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-};
-
-const saveSpotifySession = (session) => {
-  sessionStorage.setItem(SPOTIFY_SESSION_KEY, JSON.stringify(session));
-};
-
-const clearSpotifySession = () => {
-  sessionStorage.removeItem(SPOTIFY_SESSION_KEY);
-};
-
-const waitForSpotifyPopupResult = ({ popup, oauthState, redirectOrigin }) => {
-  return new Promise((resolve, reject) => {
-    let done = false;
-
-    const cleanUp = () => {
-      done = true;
-      window.removeEventListener("message", handler);
-      window.clearInterval(watcher);
-    };
-
-    const handler = (event) => {
-      if (event.origin !== redirectOrigin && event.origin !== window.location.origin) return;
-      if (!event.data || event.data.type !== "spotify-oauth-result") return;
-
-      if (event.data.state !== oauthState) {
-        cleanUp();
-        reject(new Error("Spotify state validation failed"));
-        return;
-      }
-
-      if (event.data.error) {
-        cleanUp();
-        reject(new Error(event.data.error));
-        return;
-      }
-
-      cleanUp();
-      resolve(event.data.code);
-    };
-
-    window.addEventListener("message", handler);
-    const watcher = window.setInterval(() => {
-      if (done) return;
-      if (popup.closed) {
-        cleanUp();
-        reject(new Error("Spotify popup was closed before authorization finished"));
-      }
-    }, 500);
-  });
-};
+const SEARCH_UNAVAILABLE_MESSAGE = "Spotify search is currently unavailable. Please try again shortly.";
 
 export const useSpotifyPicker = ({ open }) => {
   const [spotifyConfig, setSpotifyConfig] = useState(null);
@@ -69,16 +10,18 @@ export const useSpotifyPicker = ({ open }) => {
   const [spotifyQuery, setSpotifyQuery] = useState("");
   const [spotifyResults, setSpotifyResults] = useState([]);
   const [spotifyError, setSpotifyError] = useState("");
-  const [spotifySession, setSpotifySession] = useState(readSpotifySession());
-
-  const spotifyConnected = useMemo(() => Boolean(spotifySession?.access_token), [spotifySession]);
+  const spotifyConnected = Boolean(spotifyConfig?.configured);
 
   const loadSpotifyConfig = useCallback(async () => {
     try {
       const { data } = await apiClient.get("/integrations/spotify/config");
       setSpotifyConfig(data);
+      if (!data?.configured) {
+        setSpotifyError(SEARCH_UNAVAILABLE_MESSAGE);
+      }
     } catch {
       setSpotifyConfig({ configured: false });
+      setSpotifyError(SEARCH_UNAVAILABLE_MESSAGE);
     }
   }, [apiClient]);
 
@@ -87,84 +30,10 @@ export const useSpotifyPicker = ({ open }) => {
     loadSpotifyConfig();
   }, [open, loadSpotifyConfig]);
 
-  const refreshSpotifyAccessToken = useCallback(async () => {
-    if (!spotifySession?.refresh_token) return null;
-    try {
-      const { data } = await apiClient.post("/integrations/spotify/refresh", {
-        refresh_token: spotifySession.refresh_token,
-      });
-      const nextSession = {
-        access_token: data.access_token,
-        refresh_token: data.refresh_token || spotifySession.refresh_token,
-        expires_at: Date.now() + data.expires_in * 1000,
-      };
-      setSpotifySession(nextSession);
-      saveSpotifySession(nextSession);
-      return nextSession.access_token;
-    } catch {
-      setSpotifySession(null);
-      clearSpotifySession();
-      return null;
-    }
-  }, [apiClient, spotifySession]);
-
-  const getValidSpotifyToken = useCallback(async () => {
-    if (!spotifySession?.access_token) return null;
-    if (Date.now() < (spotifySession.expires_at || 0) - 60_000) {
-      return spotifySession.access_token;
-    }
-    return refreshSpotifyAccessToken();
-  }, [spotifySession, refreshSpotifyAccessToken]);
-
-  const connectSpotify = useCallback(async () => {
-    setSpotifyLoading(true);
-    setSpotifyError("");
-
-    try {
-      const config = spotifyConfig || (await apiClient.get("/integrations/spotify/config")).data;
-      setSpotifyConfig(config);
-      if (!config.configured) {
-        toast.error("Spotify is not configured yet.");
-        return;
-      }
-
-      const oauthState = window.crypto?.randomUUID?.() || `${Date.now()}-spotify-state`;
-      const { data } = await apiClient.get("/integrations/spotify/auth-url", {
-        params: { state: oauthState },
-      });
-
-      const popup = window.open(data.auth_url, "spotify-auth", "width=520,height=760");
-      if (!popup) {
-        toast.error("Enable popups to connect Spotify.");
-        return;
-      }
-
-      const redirectOrigin = window.location.origin;
-      const code = await waitForSpotifyPopupResult({ popup, oauthState, redirectOrigin });
-
-      const tokenResponse = await apiClient.post("/integrations/spotify/token", {
-        code,
-      });
-      const nextSession = {
-        access_token: tokenResponse.data.access_token,
-        refresh_token: tokenResponse.data.refresh_token,
-        expires_at: Date.now() + tokenResponse.data.expires_in * 1000,
-      };
-      setSpotifySession(nextSession);
-      saveSpotifySession(nextSession);
-      toast.success("Spotify connected.");
-    } catch (error) {
-      const detail = error?.message || "Could not connect Spotify.";
-      setSpotifyError(detail);
-      toast.error(detail);
-    } finally {
-      setSpotifyLoading(false);
-    }
-  }, [apiClient, spotifyConfig]);
-
   const searchSpotifySongs = useCallback(async () => {
-    if (!spotifyConnected) {
-      toast.error("Connect Spotify first.");
+    if (!spotifyConfig?.configured) {
+      setSpotifyError(SEARCH_UNAVAILABLE_MESSAGE);
+      toast.error(SEARCH_UNAVAILABLE_MESSAGE);
       return;
     }
     if (!spotifyQuery.trim()) {
@@ -175,24 +44,18 @@ export const useSpotifyPicker = ({ open }) => {
     setSpotifyLoading(true);
     setSpotifyError("");
     try {
-      const accessToken = await getValidSpotifyToken();
-      if (!accessToken) {
-        throw new Error("Spotify session expired. Connect again.");
-      }
-
       const { data } = await apiClient.get("/integrations/spotify/search", {
         params: { q: spotifyQuery.trim(), limit: 10 },
-        headers: { "X-Spotify-Access-Token": accessToken },
       });
       setSpotifyResults(data);
     } catch (error) {
-      const detail = error?.response?.data?.detail || error?.message || "Spotify search failed.";
+      const detail = error?.response?.data?.detail || SEARCH_UNAVAILABLE_MESSAGE;
       setSpotifyError(detail);
       toast.error(detail);
     } finally {
       setSpotifyLoading(false);
     }
-  }, [apiClient, spotifyConnected, spotifyQuery, getValidSpotifyToken]);
+  }, [apiClient, spotifyConfig, spotifyQuery]);
 
   return {
     spotifyConfig,
@@ -202,7 +65,6 @@ export const useSpotifyPicker = ({ open }) => {
     spotifyResults,
     spotifyError,
     spotifyConnected,
-    connectSpotify,
     searchSpotifySongs,
   };
 };
