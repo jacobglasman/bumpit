@@ -250,3 +250,17 @@ build me a social media app called BumpIt where you can share songs with friends
 - QA status:
   - Testing agent report `iteration_16.json`: backend 13/13 pass; frontend vibe flows pass.
   - Frontend specialist validation (`auto_frontend_testing_agent`): all requested vibe UX checks passed.
+
+
+## Iteration Update — Spotify Search Without User OAuth (Client Credentials)
+- Removed Spotify user OAuth requirement from share flows:
+  - No connect/popup flow in Single Track composer
+  - No connect/popup flow in Vibe composer
+- Switched Spotify search powering to backend app-level client credentials token:
+  - `GET /api/integrations/spotify/search` now works without user access-token header
+  - Added backend token cache (`spotify_app_token_cache`) with expiry refresh buffer.
+- Kept OAuth endpoints in backend as hidden placeholders for future use (`auth-url`, `token`, `refresh`, `now-playing`) while removing current UI dependency on them.
+- Added user-facing fallback error message for unavailable search: “Spotify search is currently unavailable. Please try again shortly.”
+- QA status:
+  - Testing agent report `iteration_17.json`: backend 11/11 pass, frontend pass.
+  - Frontend specialist validation: all no-OAuth search checks passed (single + vibe creation verified).
